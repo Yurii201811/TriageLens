@@ -1,0 +1,9 @@
+{
+  "scannedAt": "2026-06-01",
+  "framework": "Next.js App Router",
+  "fontStack": "system-ui",
+  "palette": "OKLCH custom properties",
+  "motion": "motion-cut",
+  "spacing": "8px product scale",
+  "register": "product"
+}

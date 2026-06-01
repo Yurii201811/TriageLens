@@ -1,0 +1,24 @@
+import { getIssueById } from "@/lib/demo-data";
+
+export type DraftRequest = {
+  issueId?: string;
+  provider?: string;
+};
+
+export function createMockDraft({ issueId }: DraftRequest) {
+  const issue = issueId ? getIssueById(issueId) : undefined;
+
+  return {
+    provider: "Mock",
+    requiredApproval: true,
+    automaticAction: false,
+    issueId: issue?.id ?? null,
+    recommendation:
+      issue?.recommendation ??
+      "Create a short maintainer draft and keep the issue in manual review.",
+    draft:
+      issue?.draftReply ??
+      "Thanks for the report. A maintainer will review the details before any action is taken.",
+    auditLabel: "draft_created_without_external_action"
+  };
+}
