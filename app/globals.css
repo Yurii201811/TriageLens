@@ -925,6 +925,13 @@ button {
 .provider-meta {
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
+}
+
+.provider-row > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .eval-score > span,
