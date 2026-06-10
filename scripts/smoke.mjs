@@ -78,6 +78,15 @@ async function main() {
         assert(payload.verified === false, "expected unverified demo intake");
         assert(payload.queuedFor === "manual review", "expected manual review queue");
         assert(payload.automaticAction === false, "expected no automatic action");
+        assert(payload.payloadReceived === true, "expected webhook payload acknowledgement");
+      }
+    });
+
+    await assertRawJson("invalid demo webhook JSON", "/api/webhooks/github", {
+      body: "not-json",
+      expectedStatus: 400,
+      validate(payload) {
+        assert(payload.error === "Invalid JSON payload", "expected invalid JSON error");
       }
     });
 
@@ -121,6 +130,18 @@ async function assertPage(path, expectedText) {
 async function assertJson(name, path, { body, expectedStatus, validate }) {
   const response = await fetch(`${baseUrl}${path}`, {
     body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" },
+    method: "POST"
+  });
+  const payload = await response.json();
+
+  assert(response.status === expectedStatus, `${name} returned ${response.status}: ${JSON.stringify(payload)}`);
+  validate(payload);
+}
+
+async function assertRawJson(name, path, { body, expectedStatus, validate }) {
+  const response = await fetch(`${baseUrl}${path}`, {
+    body,
     headers: { "Content-Type": "application/json" },
     method: "POST"
   });

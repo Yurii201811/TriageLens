@@ -18,13 +18,20 @@ export async function POST(request: Request) {
       );
     }
 
+    const payload = parseJsonPayload(body);
+
+    if (!payload.ok) {
+      return invalidJsonResponse();
+    }
+
     return NextResponse.json(
       {
         accepted: true,
         mode: "demo",
         verified: false,
         queuedFor: "manual review",
-        automaticAction: false
+        automaticAction: false,
+        payloadReceived: Boolean(payload.value)
       },
       { status: 202 }
     );
@@ -43,12 +50,10 @@ export async function POST(request: Request) {
     );
   }
 
-  let payload: unknown = null;
+  const payload = parseJsonPayload(body);
 
-  try {
-    payload = JSON.parse(body);
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  if (!payload.ok) {
+    return invalidJsonResponse();
   }
 
   const event = request.headers.get("x-github-event") ?? "unknown";
@@ -59,8 +64,20 @@ export async function POST(request: Request) {
       event,
       queuedFor: "manual review",
       automaticAction: false,
-      payloadReceived: Boolean(payload)
+      payloadReceived: Boolean(payload.value)
     },
     { status: 202 }
   );
+}
+
+function parseJsonPayload(body: string) {
+  try {
+    return { ok: true, value: JSON.parse(body) as unknown };
+  } catch {
+    return { ok: false, value: null };
+  }
+}
+
+function invalidJsonResponse() {
+  return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
 }
