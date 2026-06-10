@@ -26,8 +26,12 @@ Open `http://localhost:3000`.
 ```bash
 npm run typecheck
 npm run lint
+npm run smoke
 npm run build
 ```
+
+`npm run smoke` starts a local Next dev server on `127.0.0.1:3210` and verifies
+the mocked app routes plus the provider/webhook safety boundaries.
 
 ## Routes
 
