@@ -1,40 +1,21 @@
 import { spawn } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-const port = Number(process.env.TRIAGELENS_SMOKE_PORT ?? 3210);
-const baseUrl = `http://127.0.0.1:${port}`;
+const basePort = Number(process.env.TRIAGELENS_SMOKE_PORT ?? 3210);
 const startupTimeoutMs = 30_000;
+const webhookSecret = "triagelens-smoke-secret";
 
 const nextBin = fileURLToPath(new URL("../node_modules/.bin/next", import.meta.url));
-const server = spawn(nextBin, ["dev", "--hostname", "127.0.0.1", "--port", String(port)], {
-  env: {
-    ...process.env,
-    GITHUB_WEBHOOK_SECRET: "",
-    NEXT_TELEMETRY_DISABLED: "1"
-  },
-  stdio: ["ignore", "pipe", "pipe"]
-});
-
-let serverOutput = "";
-
-server.stdout.on("data", (chunk) => {
-  serverOutput += chunk;
-});
-
-server.stderr.on("data", (chunk) => {
-  serverOutput += chunk;
-});
 
 async function main() {
-  try {
-    await waitForServer();
+  await withServer({ githubWebhookSecret: "", port: basePort }, async (baseUrl) => {
+    await assertPage(baseUrl, "/", "Open evals");
+    await assertPage(baseUrl, "/queue", "Search issue metadata");
+    await assertPage(baseUrl, "/issues/issue-1840", "Generate draft");
+    await assertPage(baseUrl, "/settings", "Locked for this local-first slice");
 
-    await assertPage("/", "Open evals");
-    await assertPage("/queue", "Search issue metadata");
-    await assertPage("/issues/issue-1840", "Generate draft");
-    await assertPage("/settings", "Locked for this local-first slice");
-
-    await assertJson("mock provider draft", "/api/provider/draft", {
+    await assertJson(baseUrl, "mock provider draft", "/api/provider/draft", {
       body: { issueId: "issue-1840", provider: "mock" },
       expectedStatus: 200,
       validate(payload) {
@@ -49,7 +30,7 @@ async function main() {
       }
     });
 
-    await assertJson("external provider rejection", "/api/provider/draft", {
+    await assertJson(baseUrl, "external provider rejection", "/api/provider/draft", {
       body: { issueId: "issue-1840", provider: "openai" },
       expectedStatus: 400,
       validate(payload) {
@@ -59,7 +40,7 @@ async function main() {
       }
     });
 
-    await assertJson("unknown issue draft rejection", "/api/provider/draft", {
+    await assertJson(baseUrl, "unknown issue draft rejection", "/api/provider/draft", {
       body: { issueId: "issue-missing", provider: "mock" },
       expectedStatus: 404,
       validate(payload) {
@@ -69,7 +50,7 @@ async function main() {
       }
     });
 
-    await assertJson("demo webhook intake", "/api/webhooks/github", {
+    await assertJson(baseUrl, "demo webhook intake", "/api/webhooks/github", {
       body: { action: "opened", issue: { number: 1840 } },
       expectedStatus: 202,
       validate(payload) {
@@ -82,26 +63,85 @@ async function main() {
       }
     });
 
-    await assertRawJson("invalid demo webhook JSON", "/api/webhooks/github", {
+    await assertRawJson(baseUrl, "invalid demo webhook JSON", "/api/webhooks/github", {
       body: "not-json",
       expectedStatus: 400,
       validate(payload) {
         assert(payload.error === "Invalid JSON payload", "expected invalid JSON error");
       }
     });
+  });
 
-    console.log("TriageLens smoke checks passed.");
+  await withServer({ githubWebhookSecret: webhookSecret, port: basePort + 1 }, async (baseUrl) => {
+    const body = JSON.stringify({ action: "opened", issue: { number: 1840 } });
+    const signature = signWebhookBody(body);
+
+    await assertRawJson(baseUrl, "signed webhook intake", "/api/webhooks/github", {
+      body,
+      expectedStatus: 202,
+      headers: {
+        "x-github-event": "issues",
+        "x-hub-signature-256": signature
+      },
+      validate(payload) {
+        assert(payload.accepted === true, "expected signed webhook to be accepted");
+        assert(payload.event === "issues", "expected GitHub event name");
+        assert(payload.queuedFor === "manual review", "expected manual review queue");
+        assert(payload.automaticAction === false, "expected no automatic action");
+        assert(payload.payloadReceived === true, "expected webhook payload acknowledgement");
+      }
+    });
+
+    await assertRawJson(baseUrl, "invalid webhook signature", "/api/webhooks/github", {
+      body,
+      expectedStatus: 401,
+      headers: {
+        "x-hub-signature-256": "sha256=bad"
+      },
+      validate(payload) {
+        assert(payload.error === "Invalid GitHub webhook signature", "expected signature error");
+        assert(payload.automaticAction === false, "expected no automatic action");
+      }
+    });
+  });
+
+  console.log("TriageLens smoke checks passed.");
+}
+
+async function withServer({ githubWebhookSecret, port }, checks) {
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const server = spawn(nextBin, ["dev", "--hostname", "127.0.0.1", "--port", String(port)], {
+    env: {
+      ...process.env,
+      GITHUB_WEBHOOK_SECRET: githubWebhookSecret,
+      NEXT_TELEMETRY_DISABLED: "1"
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let serverOutput = "";
+
+  server.stdout.on("data", (chunk) => {
+    serverOutput += chunk;
+  });
+
+  server.stderr.on("data", (chunk) => {
+    serverOutput += chunk;
+  });
+
+  try {
+    await waitForServer(server, baseUrl, () => serverOutput);
+    await checks(baseUrl);
   } finally {
-    await stopServer();
+    await stopServer(server);
   }
 }
 
-async function waitForServer() {
+async function waitForServer(server, baseUrl, getServerOutput) {
   const deadline = Date.now() + startupTimeoutMs;
 
   while (Date.now() < deadline) {
     if (server.exitCode !== null) {
-      throw new Error(`Next dev exited early.\n${serverOutput}`);
+      throw new Error(`Next dev exited early.\n${getServerOutput()}`);
     }
 
     try {
@@ -116,10 +156,10 @@ async function waitForServer() {
     await delay(250);
   }
 
-  throw new Error(`Timed out waiting for Next dev at ${baseUrl}.\n${serverOutput}`);
+  throw new Error(`Timed out waiting for Next dev at ${baseUrl}.\n${getServerOutput()}`);
 }
 
-async function assertPage(path, expectedText) {
+async function assertPage(baseUrl, path, expectedText) {
   const response = await fetch(`${baseUrl}${path}`);
   assert(response.status === 200, `${path} returned ${response.status}`);
 
@@ -127,7 +167,7 @@ async function assertPage(path, expectedText) {
   assert(html.includes(expectedText), `${path} did not include "${expectedText}"`);
 }
 
-async function assertJson(name, path, { body, expectedStatus, validate }) {
+async function assertJson(baseUrl, name, path, { body, expectedStatus, validate }) {
   const response = await fetch(`${baseUrl}${path}`, {
     body: JSON.stringify(body),
     headers: { "Content-Type": "application/json" },
@@ -139,16 +179,20 @@ async function assertJson(name, path, { body, expectedStatus, validate }) {
   validate(payload);
 }
 
-async function assertRawJson(name, path, { body, expectedStatus, validate }) {
+async function assertRawJson(baseUrl, name, path, { body, expectedStatus, headers = {}, validate }) {
   const response = await fetch(`${baseUrl}${path}`, {
     body,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     method: "POST"
   });
   const payload = await response.json();
 
   assert(response.status === expectedStatus, `${name} returned ${response.status}: ${JSON.stringify(payload)}`);
   validate(payload);
+}
+
+function signWebhookBody(body) {
+  return `sha256=${createHmac("sha256", webhookSecret).update(body).digest("hex")}`;
 }
 
 function assert(condition, message) {
@@ -163,7 +207,7 @@ function delay(ms) {
   });
 }
 
-async function stopServer() {
+async function stopServer(server) {
   if (server.exitCode !== null) {
     return;
   }
