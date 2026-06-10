@@ -23,5 +23,18 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json(createMockDraft(payload), { status: 200 });
+  const draft = createMockDraft(payload);
+
+  if (!draft) {
+    return NextResponse.json(
+      {
+        error: "Issue not found",
+        requiredApproval: true,
+        automaticAction: false
+      },
+      { status: 404 }
+    );
+  }
+
+  return NextResponse.json(draft, { status: 200 });
 }

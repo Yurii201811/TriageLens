@@ -8,6 +8,10 @@ export type DraftRequest = {
 export function createMockDraft({ issueId }: DraftRequest) {
   const issue = issueId ? getIssueById(issueId) : undefined;
 
+  if (issueId && !issue) {
+    return null;
+  }
+
   return {
     provider: "Mock",
     requiredApproval: true,

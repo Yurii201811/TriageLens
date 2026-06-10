@@ -59,6 +59,16 @@ async function main() {
       }
     });
 
+    await assertJson("unknown issue draft rejection", "/api/provider/draft", {
+      body: { issueId: "issue-missing", provider: "mock" },
+      expectedStatus: 404,
+      validate(payload) {
+        assert(payload.error === "Issue not found", "expected missing issue error");
+        assert(payload.requiredApproval === true, "expected approval boundary to stay explicit");
+        assert(payload.automaticAction === false, "expected no automatic action");
+      }
+    });
+
     await assertJson("demo webhook intake", "/api/webhooks/github", {
       body: { action: "opened", issue: { number: 1840 } },
       expectedStatus: 202,
