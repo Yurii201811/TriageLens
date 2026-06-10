@@ -59,10 +59,10 @@ export function DashboardOverview() {
             value={noAutoActionEval?.score ?? 100}
             tone="success"
           />
-          <button className="button secondary" type="button">
+          <Link className="button secondary" href="/evals">
             <Play aria-hidden="true" size={15} />
-            Run eval
-          </button>
+            Open evals
+          </Link>
         </div>
       </Panel>
 

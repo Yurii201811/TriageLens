@@ -29,10 +29,10 @@ async function main() {
   try {
     await waitForServer();
 
-    await assertPage("/", "TriageLens");
+    await assertPage("/", "Open evals");
     await assertPage("/queue", "Search issue metadata");
     await assertPage("/issues/issue-1840", "Generate draft");
-    await assertPage("/settings", "Provider safety");
+    await assertPage("/settings", "Locked for this local-first slice");
 
     await assertJson("mock provider draft", "/api/provider/draft", {
       body: { issueId: "issue-1840", provider: "mock" },

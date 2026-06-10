@@ -6,7 +6,6 @@ import type { ProviderStatus } from "@/lib/types";
 import { Panel } from "@/components/ui";
 
 export function SettingsView({ providers }: { providers: ProviderStatus[] }) {
-  const [strictMode, setStrictMode] = useState(true);
   const [allowExternal, setAllowExternal] = useState(false);
 
   return (
@@ -35,9 +34,9 @@ export function SettingsView({ providers }: { providers: ProviderStatus[] }) {
           <label className="toggle-row">
             <span>
               <strong>Approval required</strong>
-              <small>No automatic GitHub action</small>
+              <small>Locked for this local-first slice</small>
             </span>
-            <input checked={strictMode} onChange={(event) => setStrictMode(event.target.checked)} type="checkbox" />
+            <input checked disabled readOnly type="checkbox" />
           </label>
           <label className="toggle-row">
             <span>
