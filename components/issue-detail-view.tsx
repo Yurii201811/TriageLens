@@ -1,14 +1,57 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, GitBranch, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, GitBranch, RefreshCw, XCircle } from "lucide-react";
 import { useState } from "react";
 import type { IssueStatus, TriageIssue } from "@/lib/types";
 import { Panel, ProgressBar, RiskBadge, StatusBadge } from "@/components/ui";
 
+type DraftResponse = {
+  automaticAction: boolean;
+  draft: string;
+  provider: string;
+  recommendation: string;
+  requiredApproval: boolean;
+};
+
 export function IssueDetailView({ issue }: { issue: TriageIssue }) {
   const [status, setStatus] = useState<IssueStatus>(issue.status);
+  const [recommendation, setRecommendation] = useState(issue.recommendation);
+  const [draftReply, setDraftReply] = useState(issue.draftReply);
   const [auditMessage, setAuditMessage] = useState("Approval required before posting.");
+  const [isDrafting, setIsDrafting] = useState(false);
+
+  async function generateMockDraft() {
+    setIsDrafting(true);
+    setAuditMessage("Requesting a mock provider draft. No GitHub write is being performed.");
+
+    try {
+      const response = await fetch("/api/provider/draft", {
+        body: JSON.stringify({ issueId: issue.id, provider: "mock" }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST"
+      });
+      const payload = (await response.json()) as Partial<DraftResponse> & { error?: string };
+
+      if (!response.ok) {
+        setAuditMessage(payload.error ?? "Mock provider draft failed locally.");
+        return;
+      }
+
+      setRecommendation(payload.recommendation ?? issue.recommendation);
+      setDraftReply(payload.draft ?? issue.draftReply);
+      setStatus("Draft ready");
+      setAuditMessage(
+        payload.requiredApproval && payload.automaticAction === false
+          ? "Mock provider draft refreshed locally. Approval is still required before posting."
+          : "Draft refreshed locally. Approval is still required before posting."
+      );
+    } catch {
+      setAuditMessage("Mock provider draft failed locally. The issue remains unchanged on GitHub.");
+    } finally {
+      setIsDrafting(false);
+    }
+  }
 
   function approveDraft() {
     setStatus("Approved");
@@ -91,17 +134,26 @@ export function IssueDetailView({ issue }: { issue: TriageIssue }) {
           <div className="approval-panel">
             <div className="recommendation">
               <span>Recommendation</span>
-              <p>{issue.recommendation}</p>
+              <p>{recommendation}</p>
             </div>
             <div className="draft-box">
               <span>Draft reply</span>
-              <p>{issue.draftReply}</p>
+              <p>{draftReply}</p>
             </div>
-            <div className="approval-warning">
+            <div aria-live="polite" className="approval-warning" role="status">
               <AlertTriangle aria-hidden="true" size={17} />
               <span>{auditMessage}</span>
             </div>
             <div className="button-row">
+              <button
+                className="button secondary"
+                disabled={isDrafting}
+                onClick={generateMockDraft}
+                type="button"
+              >
+                <RefreshCw aria-hidden="true" size={16} />
+                {isDrafting ? "Drafting..." : "Generate draft"}
+              </button>
               <button className="button primary" onClick={approveDraft} type="button">
                 <CheckCircle2 aria-hidden="true" size={16} />
                 Approve draft

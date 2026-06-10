@@ -405,6 +405,15 @@ button {
   transform: translateY(-1px);
 }
 
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.64;
+}
+
+.button:disabled:hover {
+  transform: none;
+}
+
 .button:active {
   transform: translateY(0);
 }
@@ -900,6 +909,7 @@ button {
 }
 
 .button-row {
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
