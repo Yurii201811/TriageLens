@@ -8,6 +8,24 @@ import { EmptyState, Panel, RiskBadge, StatusBadge } from "@/components/ui";
 
 const filters = ["All", "Needs review", "Draft ready", "High risk"] as const;
 
+function searchableIssueText(issue: TriageIssue) {
+  return [
+    issue.title,
+    issue.repo,
+    String(issue.number),
+    issue.author,
+    issue.owner,
+    issue.risk,
+    issue.severity,
+    issue.status,
+    issue.summary,
+    issue.recommendation,
+    ...issue.labels
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
 export function IssueQueue({ issues }: { issues: TriageIssue[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
@@ -20,15 +38,17 @@ export function IssueQueue({ issues }: { issues: TriageIssue[] }) {
         filter === "All" ||
         issue.status === filter ||
         (filter === "High risk" && issue.risk === "High");
-      const matchesQuery =
-        normalized.length === 0 ||
-        issue.title.toLowerCase().includes(normalized) ||
-        issue.repo.toLowerCase().includes(normalized) ||
-        String(issue.number).includes(normalized);
+      const matchesQuery = normalized.length === 0 || searchableIssueText(issue).includes(normalized);
 
       return matchesFilter && matchesQuery;
     });
   }, [filter, issues, query]);
+
+  const panelTitle = `${visibleIssues.length} ${visibleIssues.length === 1 ? "issue" : "issues"}`;
+  const emptyBody =
+    query.trim().length > 0
+      ? `No ${filter === "All" ? "issues" : filter.toLowerCase()} match "${query.trim()}".`
+      : "Adjust the queue filter.";
 
   return (
     <div className="stack">
@@ -39,7 +59,7 @@ export function IssueQueue({ issues }: { issues: TriageIssue[] }) {
             <span className="sr-only">Search issues</span>
             <input
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search issue, repo, or number"
+              placeholder="Search issue metadata"
               type="search"
               value={query}
             />
@@ -61,9 +81,9 @@ export function IssueQueue({ issues }: { issues: TriageIssue[] }) {
         </div>
       </Panel>
 
-      <Panel title={`${visibleIssues.length} issues`}>
+      <Panel title={panelTitle}>
         {visibleIssues.length === 0 ? (
-          <EmptyState title="No matching issues" body="Adjust the search or filter." />
+          <EmptyState title="No matching issues" body={emptyBody} />
         ) : (
           <div className="issue-list">
             {visibleIssues.map((issue) => (
