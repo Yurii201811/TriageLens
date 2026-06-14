@@ -1,4 +1,5 @@
 import { getIssueById } from "@/lib/demo-data";
+import { summarizeReviewGates } from "@/lib/review-gates";
 
 export type DraftRequest = {
   issueId?: string;
@@ -23,6 +24,7 @@ export function createMockDraft({ issueId }: DraftRequest) {
     draft:
       issue?.draftReply ??
       "Thanks for the report. A maintainer will review the details before any action is taken.",
+    approvalGateSummary: issue ? summarizeReviewGates(issue.reviewGates) : null,
     auditLabel: "draft_created_without_external_action"
   };
 }

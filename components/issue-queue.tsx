@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { TriageIssue } from "@/lib/types";
+import { summarizeReviewGates } from "@/lib/review-gates";
 import { EmptyState, Panel, RiskBadge, StatusBadge } from "@/components/ui";
 
 const filters = ["All", "Needs review", "Draft ready", "High risk"] as const;
@@ -20,7 +21,9 @@ function searchableIssueText(issue: TriageIssue) {
     issue.status,
     issue.summary,
     issue.recommendation,
-    ...issue.labels
+    ...issue.labels,
+    ...issue.reviewGates.flatMap((gate) => [gate.label, gate.owner, gate.status, gate.detail]),
+    ...issue.auditTrail.flatMap((entry) => [entry.actor, entry.action, entry.detail])
   ]
     .join(" ")
     .toLowerCase();
@@ -86,28 +89,37 @@ export function IssueQueue({ issues }: { issues: TriageIssue[] }) {
           <EmptyState title="No matching issues" body={emptyBody} />
         ) : (
           <div className="issue-list">
-            {visibleIssues.map((issue) => (
-              <Link className="issue-list-row" href={`/issues/${issue.id}`} key={issue.id}>
-                <div className="issue-list-main">
-                  <span className="mono">
-                    {issue.repo} #{issue.number}
-                  </span>
-                  <strong>{issue.title}</strong>
-                  <p>{issue.summary}</p>
-                  <div className="tag-list">
-                    {issue.labels.map((label) => (
-                      <span key={label}>{label}</span>
-                    ))}
+            {visibleIssues.map((issue) => {
+              const gateSummary = summarizeReviewGates(issue.reviewGates);
+
+              return (
+                <Link className="issue-list-row" href={`/issues/${issue.id}`} key={issue.id}>
+                  <div className="issue-list-main">
+                    <span className="mono">
+                      {issue.repo} #{issue.number}
+                    </span>
+                    <strong>{issue.title}</strong>
+                    <p>{issue.summary}</p>
+                    <div className="tag-list">
+                      {issue.labels.map((label) => (
+                        <span key={label}>{label}</span>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <div className="issue-list-meta">
-                  <RiskBadge risk={issue.risk} />
-                  <StatusBadge status={issue.status} />
-                  <span>{issue.owner}</span>
-                  <span>{issue.confidence}% confidence</span>
-                </div>
-              </Link>
-            ))}
+                  <div className="issue-list-meta">
+                    <RiskBadge risk={issue.risk} />
+                    <StatusBadge status={issue.status} />
+                    <span>{issue.owner}</span>
+                    <span>{issue.confidence}% confidence</span>
+                    <span className={gateSummary.ready ? "status-chip success" : "status-chip warning"}>
+                      {gateSummary.ready
+                        ? "Review gates ready"
+                        : `${gateSummary.open} review gates open`}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         )}
       </Panel>

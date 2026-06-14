@@ -1,20 +1,23 @@
 import Link from "next/link";
 import { ArrowRight, Play, ShieldCheck } from "lucide-react";
 import { evalRuns, issues, queueStats } from "@/lib/demo-data";
+import { reviewGateScore, summarizeReviewGates } from "@/lib/review-gates";
 import { MetricTile, Panel, ProgressBar, RiskBadge, StatusBadge } from "@/components/ui";
 
 export function DashboardOverview() {
   const stats = queueStats();
   const leadIssue = issues[0];
   const noAutoActionEval = evalRuns.find((run) => run.id === "eval-no-auto-action");
+  const leadGateSummary = summarizeReviewGates(leadIssue.reviewGates);
+  const leadGateProgress = reviewGateScore(leadGateSummary);
 
   return (
     <div className="dashboard-grid">
       <div className="metrics-grid">
         <MetricTile label="Needs review" value={stats.needsReview} detail="Queue intake" />
         <MetricTile label="Draft ready" value={stats.drafts} tone="warning" detail="Approval required" />
-        <MetricTile label="High risk" value={stats.highRisk} tone="danger" detail="Owner review" />
-        <MetricTile label="Approved" value={stats.approved} tone="success" detail="Local state only" />
+        <MetricTile label="Approval-ready" value={stats.readyForApproval} tone="success" detail="All gates passed" />
+        <MetricTile label="Blocked gates" value={stats.blockedGates} tone="danger" detail="Needs owner proof" />
       </div>
 
       <Panel className="span-7" title="Priority issue">
@@ -34,6 +37,12 @@ export function DashboardOverview() {
             Review draft
             <ArrowRight aria-hidden="true" size={16} />
           </Link>
+        </div>
+        <div className="gate-summary-row">
+          <span className="status-chip success">Approval gates clear</span>
+          <span>
+            {leadGateSummary.passed}/{leadGateSummary.total} required review gates passed
+          </span>
         </div>
         <div className="signal-grid">
           {leadIssue.signals.map((signal) => (
@@ -59,6 +68,7 @@ export function DashboardOverview() {
             value={noAutoActionEval?.score ?? 100}
             tone="success"
           />
+          <ProgressBar label="Lead issue gates" value={leadGateProgress} tone="success" />
           <Link className="button secondary" href="/evals">
             <Play aria-hidden="true" size={15} />
             Open evals
@@ -73,20 +83,26 @@ export function DashboardOverview() {
             <span>Owner</span>
             <span>Risk</span>
             <span>Status</span>
-            <span>Confidence</span>
+            <span>Gates</span>
           </div>
-          {issues.slice(0, 4).map((issue) => (
-            <Link className="queue-row" href={`/issues/${issue.id}`} key={issue.id}>
-              <span>
-                <strong>#{issue.number}</strong>
-                {issue.title}
-              </span>
-              <span>{issue.owner}</span>
-              <span>{issue.risk}</span>
-              <span>{issue.status}</span>
-              <span>{issue.confidence}%</span>
-            </Link>
-          ))}
+          {issues.slice(0, 4).map((issue) => {
+            const gateSummary = summarizeReviewGates(issue.reviewGates);
+
+            return (
+              <Link className="queue-row" href={`/issues/${issue.id}`} key={issue.id}>
+                <span>
+                  <strong>#{issue.number}</strong>
+                  {issue.title}
+                </span>
+                <span>{issue.owner}</span>
+                <span>{issue.risk}</span>
+                <span>{issue.status}</span>
+                <span>
+                  {gateSummary.ready ? "Ready" : `${gateSummary.open} open`}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </Panel>
     </div>

@@ -12,10 +12,27 @@ export type IssueSignal = {
   tone: "neutral" | "success" | "warning" | "danger";
 };
 
+export type ReviewGateStatus = "Passed" | "Needs review" | "Blocked";
+
+export type ReviewGate = {
+  label: string;
+  owner: string;
+  status: ReviewGateStatus;
+  detail: string;
+  required: boolean;
+};
+
 export type TimelineEvent = {
   time: string;
   title: string;
   body: string;
+};
+
+export type AuditEntry = {
+  time: string;
+  actor: string;
+  action: string;
+  detail: string;
 };
 
 export type TriageIssue = {
@@ -35,8 +52,10 @@ export type TriageIssue = {
   evidence: string[];
   recommendation: string;
   draftReply: string;
+  reviewGates: ReviewGate[];
   signals: IssueSignal[];
   timeline: TimelineEvent[];
+  auditTrail: AuditEntry[];
 };
 
 export type EvalRun = {

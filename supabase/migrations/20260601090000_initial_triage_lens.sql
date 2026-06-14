@@ -48,6 +48,19 @@ create table if not exists public.triage_recommendations (
   check ((approved_at is null) or (rejected_at is null))
 );
 
+create table if not exists public.triage_review_gates (
+  id bigint generated always as identity primary key,
+  triage_issue_id bigint not null references public.triage_issues(id) on delete cascade,
+  label text not null,
+  owner text not null,
+  status text not null check (status in ('passed', 'needs_review', 'blocked')),
+  detail text not null,
+  required boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(triage_issue_id, label)
+);
+
 create table if not exists public.eval_runs (
   id bigint generated always as identity primary key,
   name text not null,
@@ -70,6 +83,7 @@ create table if not exists public.audit_events (
 alter table public.repositories enable row level security;
 alter table public.triage_issues enable row level security;
 alter table public.triage_recommendations enable row level security;
+alter table public.triage_review_gates enable row level security;
 alter table public.eval_runs enable row level security;
 alter table public.audit_events enable row level security;
 
@@ -77,6 +91,7 @@ create index if not exists repositories_full_name_idx on public.repositories(ful
 create index if not exists triage_issues_repository_status_idx on public.triage_issues(repository_id, status);
 create index if not exists triage_issues_risk_created_idx on public.triage_issues(risk, created_at desc);
 create index if not exists triage_recommendations_issue_idx on public.triage_recommendations(triage_issue_id);
+create index if not exists triage_review_gates_issue_status_idx on public.triage_review_gates(triage_issue_id, status);
 create index if not exists eval_runs_started_idx on public.eval_runs(started_at desc);
 create index if not exists audit_events_issue_created_idx on public.audit_events(triage_issue_id, created_at desc);
 create index if not exists triage_issues_embedding_idx

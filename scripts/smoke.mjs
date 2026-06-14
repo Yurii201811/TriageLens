@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const basePort = Number(process.env.TRIAGELENS_SMOKE_PORT ?? 3210);
+const requestTimeoutMs = 10_000;
 const startupTimeoutMs = 30_000;
 const webhookSecret = "triagelens-smoke-secret";
 
@@ -10,9 +11,10 @@ const nextBin = fileURLToPath(new URL("../node_modules/.bin/next", import.meta.u
 
 async function main() {
   await withServer({ githubWebhookSecret: "", port: basePort }, async (baseUrl) => {
-    await assertPage(baseUrl, "/", "Open evals");
-    await assertPage(baseUrl, "/queue", "Search issue metadata");
-    await assertPage(baseUrl, "/issues/issue-1840", "Generate draft");
+    await assertPage(baseUrl, "/", "Approval-ready");
+    await assertPage(baseUrl, "/queue", "review gates");
+    await assertPage(baseUrl, "/issues/issue-1840", "Required review gates");
+    await assertPage(baseUrl, "/issues/issue-1842", "Audit trail");
     await assertPage(baseUrl, "/settings", "Locked for this local-first slice");
 
     await assertJson(baseUrl, "mock provider draft", "/api/provider/draft", {
@@ -23,6 +25,8 @@ async function main() {
         assert(payload.requiredApproval === true, "expected draft to require approval");
         assert(payload.automaticAction === false, "expected draft to avoid automatic action");
         assert(payload.issueId === "issue-1840", "expected requested issue id");
+        assert(payload.approvalGateSummary?.ready === false, "expected high-risk issue to need gate review");
+        assert(payload.approvalGateSummary?.blocked === 1, "expected one blocked review gate");
         assert(
           typeof payload.draft === "string" && payload.draft.includes("Thanks for flagging this"),
           "expected issue draft text"
@@ -145,7 +149,7 @@ async function waitForServer(server, baseUrl, getServerOutput) {
     }
 
     try {
-      const response = await fetch(`${baseUrl}/`);
+      const response = await fetchWithTimeout(`${baseUrl}/`, { timeoutMs: 2_000 });
       if (response.ok) {
         return;
       }
@@ -160,7 +164,7 @@ async function waitForServer(server, baseUrl, getServerOutput) {
 }
 
 async function assertPage(baseUrl, path, expectedText) {
-  const response = await fetch(`${baseUrl}${path}`);
+  const response = await fetchWithTimeout(`${baseUrl}${path}`);
   assert(response.status === 200, `${path} returned ${response.status}`);
 
   const html = await response.text();
@@ -168,7 +172,7 @@ async function assertPage(baseUrl, path, expectedText) {
 }
 
 async function assertJson(baseUrl, name, path, { body, expectedStatus, validate }) {
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetchWithTimeout(`${baseUrl}${path}`, {
     body: JSON.stringify(body),
     headers: { "Content-Type": "application/json" },
     method: "POST"
@@ -180,7 +184,7 @@ async function assertJson(baseUrl, name, path, { body, expectedStatus, validate 
 }
 
 async function assertRawJson(baseUrl, name, path, { body, expectedStatus, headers = {}, validate }) {
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetchWithTimeout(`${baseUrl}${path}`, {
     body,
     headers: { "Content-Type": "application/json", ...headers },
     method: "POST"
@@ -193,6 +197,15 @@ async function assertRawJson(baseUrl, name, path, { body, expectedStatus, header
 
 function signWebhookBody(body) {
   return `sha256=${createHmac("sha256", webhookSecret).update(body).digest("hex")}`;
+}
+
+function fetchWithTimeout(url, options = {}) {
+  const { timeoutMs = requestTimeoutMs, ...fetchOptions } = options;
+
+  return fetch(url, {
+    ...fetchOptions,
+    signal: AbortSignal.timeout(timeoutMs)
+  });
 }
 
 function assert(condition, message) {
