@@ -46,7 +46,7 @@ the mocked app routes plus the provider/webhook safety boundaries.
 ## API Boundaries
 
 - `POST /api/webhooks/github` verifies `x-hub-signature-256` when `GITHUB_WEBHOOK_SECRET` is configured. It never writes back to GitHub.
-- `POST /api/provider/draft` returns a mock recommendation draft plus approval-gate summary and marks it as approval-required. It rejects non-mock providers in this slice.
+- `POST /api/provider/draft` requires a known issue ID and `provider: "mock"`. It returns a mock recommendation draft, approval-gate summary, and explicit approval blockers while marking the draft as approval-required. Missing issue IDs, unknown issues, malformed payloads, and non-mock providers fail closed with no automatic action.
 
 ## Database
 

@@ -23,6 +23,10 @@ export function summarizeReviewGates(reviewGates: ReviewGate[]): ReviewGateSumma
   };
 }
 
+export function getApprovalBlockers(reviewGates: ReviewGate[]) {
+  return reviewGates.filter((gate) => gate.required && gate.status !== "Passed");
+}
+
 export function reviewGateScore(summary: ReviewGateSummary) {
   if (summary.total === 0) {
     return 100;

@@ -27,6 +27,12 @@ async function main() {
         assert(payload.issueId === "issue-1840", "expected requested issue id");
         assert(payload.approvalGateSummary?.ready === false, "expected high-risk issue to need gate review");
         assert(payload.approvalGateSummary?.blocked === 1, "expected one blocked review gate");
+        assert(Array.isArray(payload.approvalBlockers), "expected approval blockers");
+        assert(payload.approvalBlockers.length === 2, "expected two open approval blockers");
+        assert(
+          payload.approvalBlockers.some((gate) => gate.label === "Sensitive affordance review" && gate.status === "Blocked"),
+          "expected sensitive affordance blocker"
+        );
         assert(
           typeof payload.draft === "string" && payload.draft.includes("Thanks for flagging this"),
           "expected issue draft text"
@@ -44,11 +50,51 @@ async function main() {
       }
     });
 
+    await assertJson(baseUrl, "missing provider rejection", "/api/provider/draft", {
+      body: { issueId: "issue-1840" },
+      expectedStatus: 400,
+      validate(payload) {
+        assert(payload.error === "Mock provider is required in this slice", "expected missing provider error");
+        assert(payload.requiredApproval === true, "expected approval boundary to stay explicit");
+        assert(payload.automaticAction === false, "expected no automatic action");
+      }
+    });
+
+    await assertJson(baseUrl, "missing issue id draft rejection", "/api/provider/draft", {
+      body: { provider: "mock" },
+      expectedStatus: 400,
+      validate(payload) {
+        assert(payload.error === "Issue ID is required", "expected missing issue id error");
+        assert(payload.requiredApproval === true, "expected approval boundary to stay explicit");
+        assert(payload.automaticAction === false, "expected no automatic action");
+      }
+    });
+
     await assertJson(baseUrl, "unknown issue draft rejection", "/api/provider/draft", {
       body: { issueId: "issue-missing", provider: "mock" },
       expectedStatus: 404,
       validate(payload) {
         assert(payload.error === "Issue not found", "expected missing issue error");
+        assert(payload.requiredApproval === true, "expected approval boundary to stay explicit");
+        assert(payload.automaticAction === false, "expected no automatic action");
+      }
+    });
+
+    await assertRawJson(baseUrl, "invalid provider draft shape", "/api/provider/draft", {
+      body: "null",
+      expectedStatus: 400,
+      validate(payload) {
+        assert(payload.error === "Draft request must be a JSON object", "expected JSON object error");
+        assert(payload.requiredApproval === true, "expected approval boundary to stay explicit");
+        assert(payload.automaticAction === false, "expected no automatic action");
+      }
+    });
+
+    await assertRawJson(baseUrl, "invalid provider draft JSON", "/api/provider/draft", {
+      body: "not-json",
+      expectedStatus: 400,
+      validate(payload) {
+        assert(payload.error === "Invalid JSON payload", "expected invalid JSON error");
         assert(payload.requiredApproval === true, "expected approval boundary to stay explicit");
         assert(payload.automaticAction === false, "expected no automatic action");
       }

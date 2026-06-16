@@ -1,15 +1,15 @@
 import { getIssueById } from "@/lib/demo-data";
-import { summarizeReviewGates } from "@/lib/review-gates";
+import { getApprovalBlockers, summarizeReviewGates } from "@/lib/review-gates";
 
 export type DraftRequest = {
-  issueId?: string;
-  provider?: string;
+  issueId: string;
+  provider: "mock";
 };
 
 export function createMockDraft({ issueId }: DraftRequest) {
-  const issue = issueId ? getIssueById(issueId) : undefined;
+  const issue = getIssueById(issueId);
 
-  if (issueId && !issue) {
+  if (!issue) {
     return null;
   }
 
@@ -17,14 +17,16 @@ export function createMockDraft({ issueId }: DraftRequest) {
     provider: "Mock",
     requiredApproval: true,
     automaticAction: false,
-    issueId: issue?.id ?? null,
-    recommendation:
-      issue?.recommendation ??
-      "Create a short maintainer draft and keep the issue in manual review.",
-    draft:
-      issue?.draftReply ??
-      "Thanks for the report. A maintainer will review the details before any action is taken.",
-    approvalGateSummary: issue ? summarizeReviewGates(issue.reviewGates) : null,
+    issueId: issue.id,
+    recommendation: issue.recommendation,
+    draft: issue.draftReply,
+    approvalGateSummary: summarizeReviewGates(issue.reviewGates),
+    approvalBlockers: getApprovalBlockers(issue.reviewGates).map((gate) => ({
+      label: gate.label,
+      owner: gate.owner,
+      status: gate.status,
+      detail: gate.detail
+    })),
     auditLabel: "draft_created_without_external_action"
   };
 }
