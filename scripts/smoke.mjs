@@ -118,6 +118,7 @@ async function main() {
       expectedStatus: 400,
       validate(payload) {
         assert(payload.error === "Invalid JSON payload", "expected invalid JSON error");
+        assert(payload.automaticAction === false, "expected no automatic action");
       }
     });
   });
