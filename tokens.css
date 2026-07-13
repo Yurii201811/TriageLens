@@ -1,0 +1,86 @@
+:root {
+  --color-paper: oklch(0.975 0.006 210);
+  --color-paper-2: oklch(0.955 0.008 210);
+  --color-panel: oklch(0.995 0.004 210);
+  --color-panel-raised: oklch(0.985 0.006 210);
+  --color-panel-subtle: oklch(0.982 0.01 190);
+  --color-ink: oklch(0.21 0.014 250);
+  --color-ink-soft: oklch(0.34 0.016 247);
+  --color-muted: oklch(0.44 0.018 245);
+  --color-faint: oklch(0.62 0.014 245);
+  --color-border: oklch(0.86 0.012 210);
+  --color-border-strong: oklch(0.72 0.022 195);
+  --color-accent: oklch(0.51 0.105 188);
+  --color-accent-strong: oklch(0.45 0.105 188);
+  --color-accent-ink: oklch(0.985 0.006 188);
+  --color-accent-soft: oklch(0.925 0.042 188);
+  --color-success: oklch(0.5 0.108 155);
+  --color-success-soft: oklch(0.93 0.052 155);
+  --color-success-border: oklch(0.78 0.07 155);
+  --color-success-ink: oklch(0.29 0.085 155);
+  --color-warning: oklch(0.64 0.125 78);
+  --color-warning-strong: oklch(0.48 0.12 78);
+  --color-warning-soft: oklch(0.94 0.059 82);
+  --color-warning-border: oklch(0.8 0.09 78);
+  --color-warning-ink: oklch(0.35 0.1 75);
+  --color-danger: oklch(0.55 0.155 28);
+  --color-danger-soft: oklch(0.94 0.045 28);
+  --color-danger-border: oklch(0.79 0.07 28);
+  --color-danger-border-strong: oklch(0.74 0.08 28);
+  --color-danger-ink: oklch(0.35 0.12 28);
+  --color-focus: oklch(0.49 0.15 230);
+  --color-shadow: oklch(0.21 0.014 250 / 0.08);
+
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-ui: var(--font-body);
+  --font-mono: "SFMono-Regular", ui-monospace, "Cascadia Code", monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+
+  --space-3xs: 0.125rem;
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+
+  --space-1: var(--space-2xs);
+  --space-2: var(--space-xs);
+  --space-3: var(--space-sm);
+  --space-4: var(--space-md);
+  --space-5: 1.25rem;
+  --space-6: var(--space-lg);
+  --space-8: 2rem;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --rule-thin: 1px;
+
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+  --duration-fast: var(--dur-micro);
+  --duration-med: var(--dur-short);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --shadow-panel: 0 1px 2px var(--color-shadow);
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+}

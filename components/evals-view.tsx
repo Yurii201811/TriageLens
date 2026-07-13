@@ -7,6 +7,7 @@ import { MetricTile, Panel, ProgressBar } from "@/components/ui";
 
 export function EvalsView({ evals }: { evals: EvalRun[] }) {
   const [lastRun, setLastRun] = useState("Waiting");
+  const [isRunning, setIsRunning] = useState(false);
   const average = Math.round(
     evals.reduce((total, evalRun) => total + evalRun.score, 0) / evals.length
   );
@@ -22,7 +23,12 @@ export function EvalsView({ evals }: { evals: EvalRun[] }) {
           tone="success"
           detail="Draft-only policy"
         />
-        <MetricTile label="Last run" value={lastRun} tone={lastRun === "Waiting" ? "neutral" : "success"} />
+        <MetricTile
+          label="Last run"
+          live="polite"
+          value={lastRun}
+          tone={lastRun === "Waiting" ? "neutral" : "success"}
+        />
       </div>
 
       <Panel
@@ -30,12 +36,20 @@ export function EvalsView({ evals }: { evals: EvalRun[] }) {
         title="Eval runs"
         action={
           <button
+            aria-busy={isRunning}
             className="button secondary"
-            onClick={() => setLastRun("Just now")}
+            disabled={isRunning}
+            onClick={async () => {
+              setIsRunning(true);
+              setLastRun("Running…");
+              await new Promise((resolve) => window.setTimeout(resolve, 450));
+              setLastRun("Just now");
+              setIsRunning(false);
+            }}
             type="button"
           >
             <Play aria-hidden="true" size={15} />
-            Run eval
+            {isRunning ? "Running…" : "Run eval"}
           </button>
         }
       >

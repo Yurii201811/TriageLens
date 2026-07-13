@@ -30,15 +30,17 @@ export function MetricTile({
   label,
   value,
   tone = "neutral",
-  detail
+  detail,
+  live
 }: {
   label: string;
   value: string | number;
   tone?: "neutral" | "success" | "warning" | "danger";
   detail?: string;
+  live?: "polite";
 }) {
   return (
-    <div className={`metric-tile ${tone}`}>
+    <div aria-live={live} className={`metric-tile ${tone}`}>
       <span>{label}</span>
       <strong>{value}</strong>
       {detail ? <small>{detail}</small> : null}
@@ -88,14 +90,23 @@ export function ProgressBar({
   label: string;
   tone?: "success" | "warning" | "danger";
 }) {
+  const clampedValue = Math.max(0, Math.min(value, 100));
+
   return (
-    <div className="progress-wrap" aria-label={`${label}: ${value}%`}>
+    <div
+      aria-label={label}
+      aria-valuemax={100}
+      aria-valuemin={0}
+      aria-valuenow={clampedValue}
+      className="progress-wrap"
+      role="progressbar"
+    >
       <div className="progress-meta">
         <span>{label}</span>
-        <strong>{value}%</strong>
+        <strong>{clampedValue}%</strong>
       </div>
       <div className="progress-track">
-        <span className={tone} style={{ width: `${Math.max(0, Math.min(value, 100))}%` }} />
+        <span className={tone} style={{ width: `${clampedValue}%` }} />
       </div>
     </div>
   );

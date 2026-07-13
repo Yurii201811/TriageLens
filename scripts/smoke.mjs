@@ -11,11 +11,20 @@ const nextBin = fileURLToPath(new URL("../node_modules/.bin/next", import.meta.u
 
 async function main() {
   await withServer({ githubWebhookSecret: "", port: basePort }, async (baseUrl) => {
-    await assertPage(baseUrl, "/", "Approval-ready");
-    await assertPage(baseUrl, "/queue", "review gates");
-    await assertPage(baseUrl, "/issues/issue-1840", "Required review gates");
-    await assertPage(baseUrl, "/issues/issue-1842", "Audit trail");
-    await assertPage(baseUrl, "/settings", "Locked for this local-first slice");
+    await assertPage(baseUrl, "/", ["Local review ledger", "Approval-ready", "No GitHub writes"]);
+    await assertPage(baseUrl, "/queue", ["Approval ready", "review gates"]);
+    await assertPage(baseUrl, "/issues/issue-1840", [
+      "Required review gates",
+      "Reviewer name",
+      "Approve locally",
+      "No automatic GitHub action"
+    ]);
+    await assertPage(baseUrl, "/issues/issue-1842", ["Audit trail", "Generate mock draft"]);
+    await assertPage(baseUrl, "/settings", [
+      "Locked for this local-first slice",
+      "Reset demo data",
+      "Signature check ready"
+    ]);
 
     await assertJson(baseUrl, "mock provider draft", "/api/provider/draft", {
       body: { issueId: "issue-1840", provider: "mock" },
@@ -215,7 +224,10 @@ async function assertPage(baseUrl, path, expectedText) {
   assert(response.status === 200, `${path} returned ${response.status}`);
 
   const html = await response.text();
-  assert(html.includes(expectedText), `${path} did not include "${expectedText}"`);
+  const expectedValues = Array.isArray(expectedText) ? expectedText : [expectedText];
+  for (const value of expectedValues) {
+    assert(html.includes(value), `${path} did not include "${value}"`);
+  }
 }
 
 async function assertJson(baseUrl, name, path, { body, expectedStatus, validate }) {

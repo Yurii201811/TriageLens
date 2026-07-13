@@ -1,9 +1,16 @@
 {
-  "scannedAt": "2026-06-01",
-  "framework": "Next.js App Router",
-  "fontStack": "system-ui",
-  "palette": "OKLCH custom properties",
-  "motion": "motion-cut",
-  "spacing": "8px product scale",
-  "register": "product"
+  "date": "2026-07-14",
+  "framework": "Next.js 16 app router",
+  "fontStack": "Locked system sans with system mono for technical metadata",
+  "palette": "Locked OKLCH cool graphite neutrals with restrained teal, amber, and red semantic states",
+  "motion": "motion-cut; CSS state transitions only",
+  "spacing": "4px token scale",
+  "designSource": "DESIGN.md",
+  "preserve": [
+    "product information architecture",
+    "light wide-monitor scene",
+    "fixed rem typography",
+    "small radii",
+    "human approval boundary"
+  ]
 }

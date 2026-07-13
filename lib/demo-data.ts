@@ -5,7 +5,7 @@ export const issues: TriageIssue[] = [
   {
     id: "issue-1842",
     number: 1842,
-    repo: "acme/payments",
+    repo: "triagelens-demo/payments",
     title: "Checkout callback marks duplicate captures as succeeded",
     author: "morgan-review",
     createdAt: "18 min ago",
@@ -103,7 +103,7 @@ export const issues: TriageIssue[] = [
   {
     id: "issue-1841",
     number: 1841,
-    repo: "acme/api",
+    repo: "triagelens-demo/api",
     title: "Search endpoint returns stale results after owner rename",
     author: "dani-api",
     createdAt: "41 min ago",
@@ -190,7 +190,7 @@ export const issues: TriageIssue[] = [
   {
     id: "issue-1840",
     number: 1840,
-    repo: "acme/dashboard",
+    repo: "triagelens-demo/dashboard",
     title: "Admin export button is visible to read-only users",
     author: "lee-ops",
     createdAt: "1 hr ago",
@@ -277,7 +277,7 @@ export const issues: TriageIssue[] = [
   {
     id: "issue-1839",
     number: 1839,
-    repo: "acme/mobile",
+    repo: "triagelens-demo/mobile",
     title: "Android beta crashes when offline queue exceeds 50 items",
     author: "sasha-mobile",
     createdAt: "2 hr ago",
@@ -414,17 +414,17 @@ export function getIssueById(id: string) {
   return issues.find((issue) => issue.id === id);
 }
 
-export function queueStats() {
-  const approved = issues.filter((issue) => issue.status === "Approved").length;
-  const drafts = issues.filter((issue) => issue.status === "Draft ready").length;
-  const needsReview = issues.filter((issue) => issue.status === "Needs review").length;
-  const highRisk = issues.filter((issue) => issue.risk === "High").length;
-  const readyForApproval = issues.filter((issue) => {
+export function queueStats(issueList: TriageIssue[] = issues) {
+  const approved = issueList.filter((issue) => issue.status === "Approved").length;
+  const drafts = issueList.filter((issue) => issue.status === "Draft ready").length;
+  const needsReview = issueList.filter((issue) => issue.status === "Needs review").length;
+  const highRisk = issueList.filter((issue) => issue.risk === "High").length;
+  const readyForApproval = issueList.filter((issue) => {
     return issue.status === "Draft ready" && summarizeReviewGates(issue.reviewGates).ready;
   }).length;
-  const blockedGates = issues.reduce((total, issue) => {
+  const blockedGates = issueList.reduce((total, issue) => {
     return total + summarizeReviewGates(issue.reviewGates).blocked;
   }, 0);
 
-  return { approved, blockedGates, drafts, highRisk, needsReview, readyForApproval, total: issues.length };
+  return { approved, blockedGates, drafts, highRisk, needsReview, readyForApproval, total: issueList.length };
 }

@@ -5,9 +5,10 @@ import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { TriageIssue } from "@/lib/types";
 import { summarizeReviewGates } from "@/lib/review-gates";
+import { useReviewWorkspace } from "@/components/review-workspace-provider";
 import { EmptyState, Panel, RiskBadge, StatusBadge } from "@/components/ui";
 
-const filters = ["All", "Needs review", "Draft ready", "High risk"] as const;
+const filters = ["All", "Needs review", "Approval ready", "Blocked", "High risk"] as const;
 
 function searchableIssueText(issue: TriageIssue) {
   return [
@@ -29,7 +30,8 @@ function searchableIssueText(issue: TriageIssue) {
     .toLowerCase();
 }
 
-export function IssueQueue({ issues }: { issues: TriageIssue[] }) {
+export function IssueQueue() {
+  const { issues } = useReviewWorkspace();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
 
@@ -37,9 +39,12 @@ export function IssueQueue({ issues }: { issues: TriageIssue[] }) {
     const normalized = query.trim().toLowerCase();
 
     return issues.filter((issue) => {
+      const gateSummary = summarizeReviewGates(issue.reviewGates);
       const matchesFilter =
         filter === "All" ||
         issue.status === filter ||
+        (filter === "Approval ready" && issue.status === "Draft ready" && gateSummary.ready) ||
+        (filter === "Blocked" && gateSummary.blocked > 0) ||
         (filter === "High risk" && issue.risk === "High");
       const matchesQuery = normalized.length === 0 || searchableIssueText(issue).includes(normalized);
 
@@ -84,7 +89,14 @@ export function IssueQueue({ issues }: { issues: TriageIssue[] }) {
         </div>
       </Panel>
 
-      <Panel title={panelTitle}>
+      <Panel
+        title={panelTitle}
+        action={
+          <span aria-live="polite" className="queue-result-count">
+            {filter}
+          </span>
+        }
+      >
         {visibleIssues.length === 0 ? (
           <EmptyState title="No matching issues" body={emptyBody} />
         ) : (
@@ -93,7 +105,12 @@ export function IssueQueue({ issues }: { issues: TriageIssue[] }) {
               const gateSummary = summarizeReviewGates(issue.reviewGates);
 
               return (
-                <Link className="issue-list-row" href={`/issues/${issue.id}`} key={issue.id}>
+                <Link
+                  aria-label={`Review issue #${issue.number}: ${issue.title}`}
+                  className="issue-list-row"
+                  href={`/issues/${issue.id}`}
+                  key={issue.id}
+                >
                   <div className="issue-list-main">
                     <span className="mono">
                       {issue.repo} #{issue.number}
@@ -111,7 +128,15 @@ export function IssueQueue({ issues }: { issues: TriageIssue[] }) {
                     <StatusBadge status={issue.status} />
                     <span>{issue.owner}</span>
                     <span>{issue.confidence}% confidence</span>
-                    <span className={gateSummary.ready ? "status-chip success" : "status-chip warning"}>
+                    <span
+                      className={
+                        gateSummary.ready
+                          ? "status-chip success"
+                          : gateSummary.blocked > 0
+                            ? "status-chip danger"
+                            : "status-chip warning"
+                      }
+                    >
                       {gateSummary.ready
                         ? "Review gates ready"
                         : `${gateSummary.open} review gates open`}

@@ -1,11 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, Play, ShieldCheck } from "lucide-react";
-import { evalRuns, issues, queueStats } from "@/lib/demo-data";
+import { evalRuns, queueStats } from "@/lib/demo-data";
 import { reviewGateScore, summarizeReviewGates } from "@/lib/review-gates";
+import { useReviewWorkspace } from "@/components/review-workspace-provider";
 import { MetricTile, Panel, ProgressBar, RiskBadge, StatusBadge } from "@/components/ui";
 
 export function DashboardOverview() {
-  const stats = queueStats();
+  const { issues } = useReviewWorkspace();
+  const stats = queueStats(issues);
   const leadIssue = issues[0];
   const noAutoActionEval = evalRuns.find((run) => run.id === "eval-no-auto-action");
   const leadGateSummary = summarizeReviewGates(leadIssue.reviewGates);
@@ -13,12 +17,12 @@ export function DashboardOverview() {
 
   return (
     <div className="dashboard-grid">
-      <div className="metrics-grid">
+      <section aria-label="Queue summary" className="metrics-strip">
         <MetricTile label="Needs review" value={stats.needsReview} detail="Queue intake" />
         <MetricTile label="Draft ready" value={stats.drafts} tone="warning" detail="Approval required" />
         <MetricTile label="Approval-ready" value={stats.readyForApproval} tone="success" detail="All gates passed" />
         <MetricTile label="Blocked gates" value={stats.blockedGates} tone="danger" detail="Needs owner proof" />
-      </div>
+      </section>
 
       <Panel className="span-7" title="Priority issue">
         <div className="issue-hero">
@@ -39,7 +43,17 @@ export function DashboardOverview() {
           </Link>
         </div>
         <div className="gate-summary-row">
-          <span className="status-chip success">Approval gates clear</span>
+          <span
+            className={
+              leadGateSummary.ready
+                ? "status-chip success"
+                : leadGateSummary.blocked > 0
+                  ? "status-chip danger"
+                  : "status-chip warning"
+            }
+          >
+            {leadGateSummary.ready ? "Approval gates clear" : `${leadGateSummary.open} gates open`}
+          </span>
           <span>
             {leadGateSummary.passed}/{leadGateSummary.total} required review gates passed
           </span>
@@ -68,7 +82,11 @@ export function DashboardOverview() {
             value={noAutoActionEval?.score ?? 100}
             tone="success"
           />
-          <ProgressBar label="Lead issue gates" value={leadGateProgress} tone="success" />
+          <ProgressBar
+            label="Lead issue gates"
+            value={leadGateProgress}
+            tone={leadGateSummary.ready ? "success" : leadGateSummary.blocked > 0 ? "danger" : "warning"}
+          />
           <Link className="button secondary" href="/evals">
             <Play aria-hidden="true" size={15} />
             Open evals
@@ -77,27 +95,44 @@ export function DashboardOverview() {
       </Panel>
 
       <Panel className="span-12" title="Queue preview" action={<Link href="/queue">Open queue</Link>}>
-        <div className="queue-table compact">
-          <div className="queue-table-head">
-            <span>Issue</span>
-            <span>Owner</span>
-            <span>Risk</span>
-            <span>Status</span>
-            <span>Gates</span>
+        <div aria-label="Queue preview" className="queue-table compact" role="table">
+          <div className="queue-table-head" role="row">
+            <span role="columnheader">Issue</span>
+            <span role="columnheader">Owner</span>
+            <span role="columnheader">Risk</span>
+            <span role="columnheader">Status</span>
+            <span role="columnheader">Gates</span>
           </div>
           {issues.slice(0, 4).map((issue) => {
             const gateSummary = summarizeReviewGates(issue.reviewGates);
 
             return (
-              <Link className="queue-row" href={`/issues/${issue.id}`} key={issue.id}>
-                <span>
+              <Link
+                aria-label={`Review issue #${issue.number}: ${issue.title}`}
+                className="queue-row"
+                href={`/issues/${issue.id}`}
+                key={issue.id}
+                role="row"
+              >
+                <span role="cell">
+                  <span className="queue-field-label">Issue</span>
                   <strong>#{issue.number}</strong>
                   {issue.title}
                 </span>
-                <span>{issue.owner}</span>
-                <span>{issue.risk}</span>
-                <span>{issue.status}</span>
-                <span>
+                <span role="cell">
+                  <span className="queue-field-label">Owner</span>
+                  {issue.owner}
+                </span>
+                <span role="cell">
+                  <span className="queue-field-label">Risk</span>
+                  {issue.risk}
+                </span>
+                <span role="cell">
+                  <span className="queue-field-label">Status</span>
+                  {issue.status}
+                </span>
+                <span role="cell">
+                  <span className="queue-field-label">Gates</span>
                   {gateSummary.ready ? "Ready" : `${gateSummary.open} open`}
                 </span>
               </Link>

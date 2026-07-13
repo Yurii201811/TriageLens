@@ -23,6 +23,11 @@ System sans stack for all UI, labels, data, and controls. Fixed rem scale. No di
 - Status chips use both text and color.
 - Primary actions must have visible focus states.
 - No automatic GitHub action copy must remain visible in the shell.
+- Review-gate decisions use inline controls with an explicit reason instead of hidden or automatic transitions.
+- Approval, rejection, and reopening require an inline confirmation step and keep their local-only scope visible.
+- Terminal review states lock draft and gate controls until the issue is reopened.
+- State changes announce concise feedback and remain consistent across dashboard, queue, and issue detail views.
+- Narrow screens keep the main review actions reachable without horizontal scrolling.
 
 ## Hallmark Stamp
 
