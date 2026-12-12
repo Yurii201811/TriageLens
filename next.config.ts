@@ -1,19 +1,5 @@
 import type { NextConfig } from "next";
 
-const isProduction = process.env.NODE_ENV === "production";
-
-const csp = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "frame-ancestors 'none'",
-  "form-action 'self'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "connect-src 'self'"
-].join("; ");
-
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   turbopack: {
@@ -33,9 +19,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: isProduction
-          ? [...securityHeaders, { key: "Content-Security-Policy", value: csp }]
-          : securityHeaders
+        headers: securityHeaders
       }
     ];
   }

@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - master
 
 jobs:
   checks:
@@ -18,5 +19,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
       - run: npm run smoke
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { QueueSearchProvider } from "@/components/queue-search";
 import { AppShell } from "@/components/app-shell";
 import { ReviewWorkspaceProvider } from "@/components/review-workspace-provider";
 
@@ -14,12 +16,16 @@ export const viewport: Viewport = {
   initialScale: 1
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Render the bootstrap scripts with the current request's nonce.
+  await connection();
   return (
     <html lang="en">
       <body>
         <ReviewWorkspaceProvider>
-          <AppShell>{children}</AppShell>
+          <QueueSearchProvider>
+            <AppShell>{children}</AppShell>
+          </QueueSearchProvider>
         </ReviewWorkspaceProvider>
       </body>
     </html>

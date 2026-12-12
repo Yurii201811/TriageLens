@@ -14,11 +14,17 @@ Engineering maintainers and leads who already understand GitHub issue workflows 
 
 Move an issue from unreviewed signal to an approved or rejected draft recommendation while keeping every external action human-approved.
 
+## Review Queue
+
+The dashboard and queue use the same approval and blocking rules. Priority favors open work, then severity and risk. Blocked counts exclude terminal decisions. A maintainer can narrow work by owner and review state, sort it, and follow the next open issue within those results. Only non-sensitive filter choices belong in queue links. Search text can contain review notes and stays in tab memory.
+
 ## Local Review Ledger
 
-Version 0.2.0 keeps review work in a versioned browser store so the dashboard, queue, and issue detail share the same local state. A reviewer can identify themselves, edit and save a draft with a reason, record gate decisions, approve or reject the draft, reopen a terminal decision, and reset the demo to its seed state.
+TriageLens keeps review work in a versioned browser store so the dashboard, queue, and issue detail share the same local state. A reviewer can identify themselves, edit and save a draft with a reason, record gate decisions, approve or reject the draft, reopen a terminal decision, and reset the demo to its seed state.
 
 Each meaningful change records the actor, exact timestamp, previous and next state, and reviewer-provided reason. Approved and rejected issues remain locked until a reviewer explicitly reopens them.
+
+The editor asks reviewers to save or discard changes before deciding. Replacing a saved edit with a different mock response requires confirmation. Stale decisions must be reviewed again after a ledger change. If storage fails, the app warns about temporary changes and offers a local JSON download. Reset requires explicit confirmation.
 
 ## Review Gates
 

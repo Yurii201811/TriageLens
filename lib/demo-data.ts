@@ -1,5 +1,4 @@
 import type { EvalRun, ProviderStatus, TriageIssue } from "@/lib/types";
-import { summarizeReviewGates } from "@/lib/review-gates";
 
 export const issues: TriageIssue[] = [
   {
@@ -412,19 +411,4 @@ export const providers: ProviderStatus[] = [
 
 export function getIssueById(id: string) {
   return issues.find((issue) => issue.id === id);
-}
-
-export function queueStats(issueList: TriageIssue[] = issues) {
-  const approved = issueList.filter((issue) => issue.status === "Approved").length;
-  const drafts = issueList.filter((issue) => issue.status === "Draft ready").length;
-  const needsReview = issueList.filter((issue) => issue.status === "Needs review").length;
-  const highRisk = issueList.filter((issue) => issue.risk === "High").length;
-  const readyForApproval = issueList.filter((issue) => {
-    return issue.status === "Draft ready" && summarizeReviewGates(issue.reviewGates).ready;
-  }).length;
-  const blockedGates = issueList.reduce((total, issue) => {
-    return total + summarizeReviewGates(issue.reviewGates).blocked;
-  }, 0);
-
-  return { approved, blockedGates, drafts, highRisk, needsReview, readyForApproval, total: issueList.length };
 }

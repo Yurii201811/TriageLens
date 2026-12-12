@@ -1,4 +1,5 @@
 import { issues as seedIssues } from "@/lib/demo-data";
+import { isTerminalReview, openReviewStatus } from "@/lib/review-gates";
 import type { AuditEntry, IssueStatus, ReviewGateStatus, TriageIssue } from "@/lib/types";
 
 export const REVIEW_WORKSPACE_STORAGE_KEY = "triagelens.review-workspace.v1";
@@ -70,7 +71,7 @@ export function parseStoredWorkspace(serialized: string | null): ReviewWorkspace
         throw new Error("Invalid stored issue");
       }
 
-      return {
+      const issue = {
         ...seedIssue,
         status: storedIssue.status,
         recommendation: storedIssue.recommendation,
@@ -81,6 +82,13 @@ export function parseStoredWorkspace(serialized: string | null): ReviewWorkspace
         }),
         auditTrail: storedIssue.auditTrail.map((entry) => ({ ...entry }))
       } satisfies TriageIssue;
+      const openStatus = openReviewStatus(issue);
+      if (issue.status === "Approved" && openStatus !== "Draft ready") {
+        throw new Error("Approved issue has an incomplete draft or required gate");
+      }
+      // Older ledgers marked edited drafts ready even when gates were open.
+      if (!isTerminalReview(issue)) issue.status = openStatus;
+      return issue;
     });
 
     return {

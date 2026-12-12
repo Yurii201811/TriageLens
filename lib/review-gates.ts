@@ -1,4 +1,4 @@
-import type { ReviewGate, ReviewGateStatus } from "@/lib/types";
+import type { ReviewGate, ReviewGateStatus, TriageIssue } from "@/lib/types";
 
 export type ReviewGateSummary = {
   total: number;
@@ -45,4 +45,18 @@ export function reviewGateTone(status: ReviewGateStatus) {
   }
 
   return "warning";
+}
+
+export function isTerminalReview(issue: TriageIssue) {
+  return issue.status === "Approved" || issue.status === "Rejected";
+}
+
+export function openReviewStatus(issue: TriageIssue) {
+  return issue.draftReply.trim() && summarizeReviewGates(issue.reviewGates).ready
+    ? "Draft ready"
+    : "Needs review";
+}
+
+export function isApprovalReady(issue: TriageIssue) {
+  return !isTerminalReview(issue) && openReviewStatus(issue) === "Draft ready";
 }

@@ -27,7 +27,9 @@ System sans stack for all UI, labels, data, and controls. Fixed rem scale. No di
 - Approval, rejection, and reopening require an inline confirmation step and keep their local-only scope visible.
 - Terminal review states lock draft and gate controls until the issue is reopened.
 - State changes announce concise feedback and remain consistent across dashboard, queue, and issue detail views.
-- Narrow screens keep the main review actions reachable without horizontal scrolling.
+- Narrow screens keep the main review actions reachable without horizontal scrolling. The issue navigation includes a jump to the decision panel when it stacks below the evidence.
+- Dashboard totals link to their queue views. Filter counts reflect the current owner and search, and selected states stay visible after review.
+- Storage warnings stay visible across routes. A different generated reply is shown for comparison before it can replace a saved edit.
 
 ## Hallmark Stamp
 

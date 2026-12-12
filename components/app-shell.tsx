@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { ReviewLink, ReviewNavigationProvider } from "@/components/review-navigation";
 import { usePathname } from "next/navigation";
 import {
   Activity,
@@ -13,26 +13,33 @@ import {
   ShieldCheck
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { useQueue } from "@/components/queue-search";
+import { useReviewWorkspace } from "@/components/review-workspace-provider";
+import { nextOpenIssue, queueHref } from "@/lib/queue";
 
 const navItems = [
   { href: "/", label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard },
   { href: "/queue", label: "Queue", shortLabel: "Queue", icon: ListChecks },
-  { href: "/issues/issue-1842", label: "Review", shortLabel: "Review", icon: Github },
+  { href: "/issues", label: "Review", shortLabel: "Review", icon: Github },
   { href: "/evals", label: "Evals", shortLabel: "Evals", icon: Gauge },
   { href: "/settings", label: "Settings", shortLabel: "Setup", icon: Settings }
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { persistence } = useReviewWorkspace();
+  const { options, rows } = useQueue();
+  const lead = nextOpenIssue(rows) ?? rows[0];
+  const reviewPath = pathname.startsWith("/issues/") ? pathname : lead ? `/issues/${lead.id}` : "/queue";
 
   return (
-    <>
+    <ReviewNavigationProvider>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
       <div className="app-shell">
         <aside className="sidebar" aria-label="Primary navigation">
-          <Link href="/" className="brand" aria-label="TriageLens dashboard">
+          <ReviewLink href="/" className="brand" aria-label="TriageLens dashboard">
             <span className="brand-mark" aria-hidden="true">
               TL
             </span>
@@ -41,7 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <small>Local review ledger</small>
             </span>
             <span className="brand-version">v0.2</span>
-          </Link>
+          </ReviewLink>
 
           <nav className="nav-list" aria-label="Main">
             {navItems.map((item) => {
@@ -52,17 +59,18 @@ export function AppShell({ children }: { children: ReactNode }) {
                   : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
               return (
-                <Link
+                <ReviewLink
                   aria-current={active ? "page" : undefined}
                   className={active ? "nav-item is-active" : "nav-item"}
-                  href={item.href}
+                  href={item.href === "/issues" ? queueHref(options, reviewPath) :
+                    item.href === "/queue" ? queueHref(options) : item.href}
                   key={item.href}
                   title={item.label}
                 >
                   <Icon aria-hidden="true" size={17} strokeWidth={1.9} />
                   <span className="nav-label">{item.label}</span>
                   <span className="nav-label-short">{item.shortLabel}</span>
-                </Link>
+                </ReviewLink>
               );
             })}
           </nav>
@@ -97,11 +105,22 @@ export function AppShell({ children }: { children: ReactNode }) {
           </header>
 
           <main className="main-content" id="main-content" tabIndex={-1}>
+            {(persistence === "invalid" || persistence === "unavailable") && (
+              <div className="approval-warning storage-warning" role="alert">
+                <span>
+                  {persistence === "invalid"
+                    ? "The saved ledger could not be read. It has been left untouched."
+                    : "Browser storage is unavailable."}
+                  {" "}New changes only last in this tab until you reload or close it.
+                </span>
+                {pathname !== "/settings" && <ReviewLink className="text-link" href="/settings">Ledger settings</ReviewLink>}
+              </div>
+            )}
             {children}
           </main>
         </div>
       </div>
-    </>
+    </ReviewNavigationProvider>
   );
 }
 

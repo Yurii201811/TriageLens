@@ -1,15 +1,27 @@
 "use client";
 
-import { CheckCircle2, LockKeyhole, RotateCcw, ShieldCheck, UserRound } from "lucide-react";
+import { CheckCircle2, Download, LockKeyhole, RotateCcw, ShieldCheck, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { ProviderStatus } from "@/lib/types";
 import { useReviewWorkspace } from "@/components/review-workspace-provider";
+import { useQueueSearch } from "@/components/queue-search";
 import { Panel } from "@/components/ui";
 
 export function SettingsView({ providers }: { providers: ProviderStatus[] }) {
-  const { resetWorkspace, reviewerName, setReviewerName } = useReviewWorkspace();
+  const { resetWorkspace, reviewerName, setReviewerName, workspace, persistence } = useReviewWorkspace();
+  const [, setQuery] = useQueueSearch();
   const [resetArmed, setResetArmed] = useState(false);
-  const [resetMessage, setResetMessage] = useState("Local review data is stored in this browser only.");
+  const [resetMessage, setResetMessage] = useState("");
+
+  function downloadLedger() {
+    const data = new Blob([JSON.stringify(workspace, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `triagelens-ledger-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   return (
     <div className="settings-grid">
@@ -64,6 +76,7 @@ export function SettingsView({ providers }: { providers: ProviderStatus[] }) {
             </span>
             <input
               autoComplete="name"
+              disabled={persistence === "loading"}
               id="reviewer-name-setting"
               onChange={(event) => setReviewerName(event.target.value)}
               placeholder="Your name"
@@ -83,11 +96,18 @@ export function SettingsView({ providers }: { providers: ProviderStatus[] }) {
         </div>
       </Panel>
 
-      <Panel className="span-5" title="Demo data">
+      <Panel className="span-5" title="Local review data">
         <div className="settings-controls">
-          <p className="settings-copy">Reset restores the four seeded issues and removes review changes saved by TriageLens in this browser.</p>
+          <p className="settings-copy">
+            Download the current ledger as JSON. It includes reviewer names, saved drafts, decisions, and audit notes.
+          </p>
+          <button className="button secondary align-start" disabled={persistence === "loading"} onClick={downloadLedger} type="button">
+            <Download aria-hidden="true" size={16} /> Download ledger
+          </button>
+          <div className="decision-divider" />
+          <p className="settings-copy">Reset removes the reviewer profile and all local changes, then restores the demo issues.</p>
           <div aria-live="polite" className="settings-status" role="status">
-            {resetMessage}
+            {resetMessage || (persistence === "local" ? "Changes are saved in this browser." : "")}
           </div>
           {resetArmed ? (
             <div className="inline-confirmation">
@@ -100,9 +120,10 @@ export function SettingsView({ providers }: { providers: ProviderStatus[] }) {
                 <button
                   className="button danger"
                   onClick={() => {
-                    resetWorkspace();
+                    const result = resetWorkspace();
                     setResetArmed(false);
-                    setResetMessage("Local demo data reset to the v0.2 seed.");
+                    if (result.ok) setQuery("");
+                    setResetMessage(result.ok ? "Demo issues restored. Local review data cleared." : result.error);
                   }}
                   type="button"
                 >
@@ -112,7 +133,7 @@ export function SettingsView({ providers }: { providers: ProviderStatus[] }) {
               </div>
             </div>
           ) : (
-            <button className="button secondary align-start" onClick={() => setResetArmed(true)} type="button">
+            <button className="button secondary align-start" disabled={persistence === "loading"} onClick={() => setResetArmed(true)} type="button">
               <RotateCcw aria-hidden="true" size={16} />
               Reset demo data
             </button>

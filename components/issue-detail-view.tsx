@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import { ReviewLink, useUnsavedReview } from "@/components/review-navigation";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   GitBranch,
   LockKeyhole,
@@ -13,141 +14,157 @@ import {
   UserRound,
   XCircle
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueue } from "@/components/queue-search";
+import { nextOpenIssue, queueHref } from "@/lib/queue";
+import { isMockDraft, type DecisionMode } from "@/lib/review-actions";
 import { useReviewWorkspace } from "@/components/review-workspace-provider";
 import { Panel, ProgressBar, RiskBadge, StatusBadge } from "@/components/ui";
-import { reviewGateScore, reviewGateTone, summarizeReviewGates } from "@/lib/review-gates";
+import { isApprovalReady, isTerminalReview, reviewGateScore, reviewGateTone, summarizeReviewGates } from "@/lib/review-gates";
 import type { AuditEntry, ReviewGate, ReviewGateStatus, TriageIssue } from "@/lib/types";
 
-type DraftResponse = {
-  automaticAction: boolean;
-  draft: string;
-  provider: string;
-  recommendation: string;
-  requiredApproval: boolean;
-};
-
 type GateEditor = {
+  issue: TriageIssue;
   label: string;
   note: string;
   status: ReviewGateStatus;
 };
 
-type DecisionMode = "approve" | "reject" | "reopen";
+type Decision = {
+  issue: TriageIssue;
+  reviewer: string;
+  mode: DecisionMode;
+  reason: string;
+};
 
-export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
-  const {
-    applyMockDraft,
-    approveIssue,
-    issues,
-    rejectIssue,
-    reopenIssue,
-    reviewerName,
-    saveDraft,
-    setReviewerName,
-    updateGate
-  } = useReviewWorkspace();
-  const issue = issues.find((candidate) => candidate.id === seedIssue.id) ?? seedIssue;
-  const [draftEdit, setDraftEdit] = useState<{ issueId: string; value: string } | null>(null);
+export function IssueDetailView({ issueId }: { issueId: string }) {
+  const { issues, rows, options } = useQueue();
+  const issue = issues.find((item) => item.id === issueId);
+  if (!issue) return null;
+  const next = nextOpenIssue(rows, issue.id);
+
+  return (
+    <div className="stack">
+      <nav className="review-navigation" aria-label="Issue navigation">
+        <ReviewLink className="text-link" href={queueHref(options)}>Back to queue</ReviewLink>
+        <a className="text-link jump-to-decision" href="#local-decision">Local decision</a>
+        {next && (
+          <ReviewLink className="text-link" href={queueHref(options, `/issues/${next.id}`)}>
+            Next open · #{next.number} <ArrowRight aria-hidden="true" size={15} />
+          </ReviewLink>
+        )}
+      </nav>
+      <ReviewEditor issue={issue} key={issue.id} />
+    </div>
+  );
+}
+
+function ReviewEditor({ issue }: { issue: TriageIssue }) {
+  const { recordReview, reviewerName, setReviewerName, persistence } = useReviewWorkspace();
+  const [draftEdit, setDraftEdit] = useState<{ original: string; value: string } | null>(null);
   const [draftNote, setDraftNote] = useState("");
   const [gateEditor, setGateEditor] = useState<GateEditor | null>(null);
-  const [decisionMode, setDecisionMode] = useState<DecisionMode | null>(null);
-  const [decisionReason, setDecisionReason] = useState("");
+  const [decision, setDecision] = useState<Decision | null>(null);
   const [message, setMessage] = useState("No GitHub action can be performed from this review.");
   const [isDrafting, setIsDrafting] = useState(false);
-  const draftReply = draftEdit?.issueId === issue.id ? draftEdit.value : issue.draftReply;
+  const [replacement, setReplacement] = useState<{
+    issue: TriageIssue;
+    reviewer: string;
+    response: { draft: string };
+  } | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const isTerminal = isTerminalReview(issue);
+  const draftReply = draftEdit?.value ?? issue.draftReply;
+  const dirty = draftReply !== issue.draftReply;
+  const draftConflict = dirty && draftEdit?.original !== issue.draftReply;
   const gateSummary = summarizeReviewGates(issue.reviewGates);
-  const blockingGates = issue.reviewGates.filter((gate) => gate.required && gate.status !== "Passed");
-  const isTerminal = issue.status === "Approved" || issue.status === "Rejected";
-  const canApprove = gateSummary.ready && Boolean(issue.draftReply.trim()) && !isTerminal;
+  const decisionMode = decision?.mode;
+  const staleDecision = decision && (decision.issue !== issue || decision.reviewer !== reviewerName);
+  const editing = dirty || Boolean(draftNote.trim()) || Boolean(gateEditor) || isDrafting || Boolean(replacement);
+  const editorLocked = isDrafting || Boolean(decision) || Boolean(replacement);
+  const canDecide = !editing && persistence !== "loading" && Boolean(reviewerName.trim());
+
+  useUnsavedReview(dirty || Boolean(draftNote.trim() || gateEditor?.note.trim() || decision?.reason.trim()));
+  useEffect(() => () => request.current?.abort(), []);
+
+  function discardDraft() {
+    setDraftEdit(null);
+    setDraftNote("");
+  }
 
   async function generateMockDraft() {
+    const controller = new AbortController();
+    request.current = controller;
     setIsDrafting(true);
     setMessage("Requesting a mock draft. GitHub remains unchanged.");
-
     try {
       const response = await fetch("/api/provider/draft", {
         body: JSON.stringify({ issueId: issue.id, provider: "mock" }),
         headers: { "Content-Type": "application/json" },
-        method: "POST"
+        method: "POST",
+        signal: controller.signal
       });
-      const payload = (await response.json()) as Partial<DraftResponse> & { error?: string };
-
-      if (!response.ok) {
-        setMessage(payload.error ?? "Mock provider draft failed locally.");
-        return;
+      if (!response.ok) throw new Error("Draft unavailable");
+      const payload: unknown = await response.json();
+      if (controller.signal.aborted) return;
+      if (!isMockDraft(payload, issue.id)) throw new Error("Unexpected draft response");
+      if (payload.draft !== issue.draftReply) {
+        setReplacement({ issue, reviewer: reviewerName, response: payload });
+        setMessage("Review the proposed reply before replacing your saved draft.");
+      } else {
+        applyMockReply(issue, reviewerName, payload);
       }
-
-      const result = applyMockDraft(
-        issue.id,
-        payload.recommendation ?? issue.recommendation,
-        payload.draft ?? issue.draftReply
-      );
-
-      if (!result.ok) {
-        setMessage(result.error);
-        return;
-      }
-
-      setDraftEdit(null);
-      setDraftNote("");
-      setMessage(
-        payload.requiredApproval && payload.automaticAction === false
-          ? "Mock draft refreshed locally. Human approval is still required."
-          : "Mock draft refreshed locally."
-      );
     } catch {
-      setMessage("Mock provider draft failed locally. GitHub remains unchanged.");
+      if (!controller.signal.aborted) setMessage("Mock draft failed. The saved draft is unchanged.");
     } finally {
       setIsDrafting(false);
     }
   }
 
+  function applyMockReply(expected: TriageIssue, reviewer: string, response: unknown) {
+    const result = recordReview(expected, reviewer, { type: "mock", response });
+    setMessage(result.ok ? "Mock draft refreshed locally. Human approval is still required." : result.error);
+    setReplacement(null);
+    if (result.ok) discardDraft();
+  }
+
   function recordGateDecision() {
     if (!gateEditor) return;
-
-    const result = updateGate(issue.id, gateEditor.label, gateEditor.status, gateEditor.note);
+    const { label, status, note } = gateEditor;
+    const result = recordReview(gateEditor.issue, reviewerName, { type: "gate", label, status, note });
     if (!result.ok) {
       setMessage(result.error);
       return;
     }
-
     setGateEditor(null);
-    setMessage(`${gateEditor.label} recorded in the local audit trail.`);
+    setMessage(`${label} recorded in the local audit trail.`);
   }
 
   function recordDraft() {
-    const result = saveDraft(issue.id, draftReply, draftNote);
+    if (draftConflict) return;
+    const result = recordReview(issue, reviewerName, { type: "save", draft: draftReply, note: draftNote });
     if (!result.ok) {
       setMessage(result.error);
       return;
     }
+    discardDraft();
+    setMessage("Draft updated in the local ledger with your review note.");
+  }
 
-    setDraftEdit(null);
-    setDraftNote("");
-    setMessage("Draft saved to this browser with an audit rationale.");
+  function beginDecision(mode: DecisionMode) {
+    setDecision(decisionMode === mode ? null : { issue, reviewer: reviewerName, mode, reason: "" });
   }
 
   function recordDecision() {
-    if (!decisionMode) return;
-
-    const result =
-      decisionMode === "approve"
-        ? approveIssue(issue.id, decisionReason)
-        : decisionMode === "reject"
-          ? rejectIssue(issue.id, decisionReason)
-          : reopenIssue(issue.id, decisionReason);
-
+    if (!decision || editing) return;
+    const result = recordReview(decision.issue, decision.reviewer, { type: decision.mode, note: decision.reason });
     if (!result.ok) {
       setMessage(result.error);
       return;
     }
-
-    const resultLabel =
-      decisionMode === "approve" ? "Approval" : decisionMode === "reject" ? "Rejection" : "Reopen decision";
-    setDecisionMode(null);
-    setDecisionReason("");
-    setMessage(`${resultLabel} recorded locally. GitHub remains unchanged.`);
+    const label = decision.mode === "approve" ? "Approval" : decision.mode === "reject" ? "Rejection" : "Reopen decision";
+    setDecision(null);
+    setMessage(`${label} recorded locally. GitHub remains unchanged.`);
   }
 
   return (
@@ -155,9 +172,6 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
       <Panel className="span-7">
         <div className="issue-detail-head">
           <div>
-            <Link className="text-link" href="/queue">
-              Back to queue
-            </Link>
             <h2>
               #{issue.number} {issue.title}
             </h2>
@@ -195,12 +209,12 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
               <p className="section-copy">Record each gate with a reviewer and rationale before local approval.</p>
             </div>
             <span className={`status-chip ${gateSummary.ready ? "success" : gateSummary.blocked > 0 ? "danger" : "warning"}`}>
-              {gateSummary.ready ? "Ready for local approval" : `${gateSummary.open} open`}
+              {gateSummary.ready ? "All required gates passed" : `${gateSummary.open} open`}
             </span>
           </div>
           <div className="gate-list">
             {issue.reviewGates.map((gate) => {
-              const isEditing = gateEditor?.label === gate.label;
+              const isEditing = !isTerminal && gateEditor?.label === gate.label;
 
               return (
                 <article className={`gate-row ${reviewGateTone(gate.status)}`} key={gate.label}>
@@ -216,12 +230,14 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
                     {!isTerminal ? (
                       <button
                         aria-expanded={isEditing}
+                        aria-label={`${isEditing ? "Close" : "Review gate"} · ${gate.label}`}
+                        disabled={editorLocked || Boolean(gateEditor && !isEditing)}
                         className="button secondary gate-edit-button"
                         onClick={() =>
                           setGateEditor(
                             isEditing
                               ? null
-                              : { label: gate.label, note: "", status: gate.status }
+                              : { issue, label: gate.label, note: "", status: gate.status }
                           )
                         }
                         type="button"
@@ -257,7 +273,17 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
                           value={gateEditor.note}
                         />
                       </label>
-                      <button className="button primary align-start" onClick={recordGateDecision} type="button">
+                      {gateEditor.issue !== issue ? (
+                        <span role="alert">The review changed. Close and reopen this gate to review the latest evidence.</span>
+                      ) : !reviewerName.trim() ? (
+                        <a className="text-link" href="#reviewer">Add your reviewer name to continue</a>
+                      ) : null}
+                      <button
+                        className="button primary align-start"
+                        disabled={!reviewerName.trim() || !gateEditor.note.trim() || gateEditor.status === gate.status || gateEditor.issue !== issue}
+                        onClick={recordGateDecision}
+                        type="button"
+                      >
                         <Save aria-hidden="true" size={15} />
                         Record gate decision
                       </button>
@@ -297,7 +323,7 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
         </div>
       </Panel>
 
-      <aside className="detail-side">
+      <aside className="detail-side" id="local-decision">
         <Panel title="Local decision">
           <div className="approval-panel">
             <label className="field-group">
@@ -307,11 +333,16 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
               </span>
               <input
                 autoComplete="name"
+                aria-describedby={!reviewerName.trim() ? "reviewer-help" : undefined}
+                aria-label="Reviewer name"
+                id="reviewer"
+                disabled={editorLocked || persistence === "loading"}
                 onChange={(event) => setReviewerName(event.target.value)}
                 placeholder="Required for audit entries"
                 type="text"
                 value={reviewerName}
               />
+              {!reviewerName.trim() && <small id="reviewer-help">Add a name to record gates, drafts, and decisions.</small>}
             </label>
 
             <div className="recommendation">
@@ -322,15 +353,19 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
             <label className="field-group">
               <span>Draft reply</span>
               <textarea
-                disabled={isTerminal}
-                onChange={(event) => setDraftEdit({ issueId: issue.id, value: event.target.value })}
-                value={draftReply}
+                disabled={isTerminal || editorLocked}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraftEdit(value === issue.draftReply ? null : { original: draftEdit?.original ?? issue.draftReply, value });
+                }}
+                value={isTerminal ? issue.draftReply : draftReply}
               />
             </label>
             {!isTerminal ? (
               <label className="field-group">
                 <span>Draft change note</span>
                 <input
+                  disabled={editorLocked}
                   onChange={(event) => setDraftNote(event.target.value)}
                   placeholder="Why this edit improves the response"
                   type="text"
@@ -344,11 +379,56 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
               <span>{message}</span>
             </div>
 
-            {!isTerminal && !canApprove ? (
+            {replacement && (
+              <div className="inline-confirmation">
+                <strong>Replace your saved reply with this mock draft?</strong>
+                <p className="draft-comparison">{replacement.response.draft}</p>
+                <div className="button-row">
+                  <button
+                    className="button secondary"
+                    onClick={() => {
+                      setReplacement(null);
+                      setMessage("Saved reply kept.");
+                    }}
+                    type="button"
+                  >
+                    Keep saved reply
+                  </button>
+                  {replacement.issue === issue && replacement.reviewer === reviewerName ? (
+                    <button
+                      className="button primary"
+                      onClick={() => applyMockReply(replacement.issue, replacement.reviewer, replacement.response)}
+                      type="button"
+                    >
+                      Replace saved reply
+                    </button>
+                  ) : <span role="alert">The review changed. Request a new draft to continue.</span>}
+                </div>
+              </div>
+            )}
+            {(dirty || draftNote.trim()) && (
+              <div className="inline-confirmation">
+                <strong>{draftConflict || isTerminal ? "The saved review changed" : "Unsaved draft changes"}</strong>
+                <span>
+                  {isTerminal
+                    ? "The review is locked. Copy your unsaved reply below before discarding it."
+                    : draftConflict
+                      ? "Copy your edits before discarding them. The current saved reply is shown below."
+                      : "Save or discard your edits before deciding, refreshing, or leaving this review."}
+                </span>
+                {(draftConflict || isTerminal) && (
+                  <p className="draft-comparison">{isTerminal ? draftReply : issue.draftReply}</p>
+                )}
+                <button className="button secondary align-start" onClick={discardDraft} type="button">
+                  Discard edits
+                </button>
+              </div>
+            )}
+            {!isTerminal && gateSummary.open > 0 ? (
               <div className="approval-warning">
                 <LockKeyhole aria-hidden="true" size={17} />
                 <span>
-                  Resolve {blockingGates.length} required review {blockingGates.length === 1 ? "gate" : "gates"} before approval.
+                  Resolve {gateSummary.open} required review {gateSummary.open === 1 ? "gate" : "gates"} before approval.
                 </span>
               </div>
             ) : null}
@@ -358,14 +438,20 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
                 <button
                   aria-busy={isDrafting}
                   className="button secondary"
-                  disabled={isDrafting}
+                  disabled={!canDecide || Boolean(decision)}
                   onClick={generateMockDraft}
                   type="button"
                 >
                   <RefreshCw aria-hidden="true" size={16} />
                   {isDrafting ? "Drafting…" : "Generate mock draft"}
                 </button>
-                <button className="button secondary" onClick={recordDraft} type="button">
+                <button
+                  className="button secondary"
+                  disabled={!dirty || draftConflict || !draftReply.trim() || !draftNote.trim()
+                    || !reviewerName.trim() || Boolean(gateEditor)}
+                  onClick={recordDraft}
+                  type="button"
+                >
                   <Save aria-hidden="true" size={16} />
                   Save local draft
                 </button>
@@ -374,13 +460,20 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
 
             <div className="decision-divider" />
 
+            {gateEditor && (
+              <div className="approval-warning" role="status">
+                <span>Finish or close the open gate review before recording a decision.</span>
+                <button className="button secondary" onClick={() => setGateEditor(null)} type="button">Close gate</button>
+              </div>
+            )}
             {isTerminal ? (
               <div className="terminal-state">
                 <strong>{issue.status} locally</strong>
                 <span>Editing is locked until this review is reopened. GitHub remains unchanged.</span>
                 <button
                   className="button secondary align-start"
-                  onClick={() => setDecisionMode(decisionMode === "reopen" ? null : "reopen")}
+                  disabled={!canDecide}
+                  onClick={() => beginDecision("reopen")}
                   type="button"
                 >
                   <RotateCcw aria-hidden="true" size={16} />
@@ -391,8 +484,8 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
               <div className="button-row">
                 <button
                   className="button primary"
-                  disabled={!canApprove}
-                  onClick={() => setDecisionMode(decisionMode === "approve" ? null : "approve")}
+                  disabled={!canDecide || !isApprovalReady(issue)}
+                  onClick={() => beginDecision("approve")}
                   type="button"
                 >
                   <CheckCircle2 aria-hidden="true" size={16} />
@@ -400,7 +493,8 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
                 </button>
                 <button
                   className="button danger"
-                  onClick={() => setDecisionMode(decisionMode === "reject" ? null : "reject")}
+                  disabled={!canDecide}
+                  onClick={() => beginDecision("reject")}
                   type="button"
                 >
                   <XCircle aria-hidden="true" size={16} />
@@ -409,7 +503,12 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
               </div>
             )}
 
-            {decisionMode ? (
+            {staleDecision ? (
+              <div className="inline-confirmation" role="alert">
+                <strong>The review or reviewer changed. Check the latest details before deciding.</strong>
+                <button className="button secondary" onClick={() => setDecision(null)} type="button">Dismiss</button>
+              </div>
+            ) : decision && decisionMode ? (
               <div className="decision-editor">
                 <strong>{decisionHeading(decisionMode)}</strong>
                 <span>{decisionHelp(decisionMode)}</span>
@@ -417,21 +516,22 @@ export function IssueDetailView({ issue: seedIssue }: { issue: TriageIssue }) {
                   <span>Decision rationale</span>
                   <textarea
                     autoFocus
-                    onChange={(event) => setDecisionReason(event.target.value)}
+                    onChange={(event) => setDecision({ ...decision, reason: event.target.value })}
                     placeholder="Record why this decision is appropriate"
-                    value={decisionReason}
+                    value={decision.reason}
                   />
                 </label>
                 <div className="button-row">
-                  <button className="button secondary" onClick={() => setDecisionMode(null)} type="button">
+                  <button className="button secondary" onClick={() => setDecision(null)} type="button">
                     Cancel
                   </button>
                   <button
                     className={decisionMode === "reject" ? "button danger" : "button primary"}
+                    disabled={!decision.reason.trim() || !canDecide}
                     onClick={recordDecision}
                     type="button"
                   >
-                    Record {decisionMode === "reopen" ? "reopen" : decisionMode}
+                    {decisionMode === "approve" ? "Confirm approval" : decisionMode === "reject" ? "Confirm rejection" : "Confirm reopen"}
                   </button>
                 </div>
               </div>
@@ -499,8 +599,8 @@ function decisionHeading(mode: DecisionMode) {
 }
 
 function decisionHelp(mode: DecisionMode) {
-  if (mode === "approve") return "This locks the local draft as approved; it does not post it.";
-  if (mode === "reject") return "This locks the local draft as rejected; it does not close the issue.";
+  if (mode === "approve") return "This locks the draft as approved. The reply stays local.";
+  if (mode === "reject") return "This locks the draft as rejected. The GitHub issue stays open.";
   return "This unlocks the local draft and gates for further review.";
 }
 
@@ -516,5 +616,5 @@ function formatAuditTime(entry: AuditEntry) {
 }
 
 function isIsoTime(value: string) {
-  return /^\d{4}-\d{2}-\d{2}T/.test(value);
+  return /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value));
 }

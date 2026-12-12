@@ -12,5 +12,7 @@
 
 - [ ] `npm run typecheck`
 - [ ] `npm run lint`
+- [ ] `npm test`
+- [ ] `npm run smoke`
 - [ ] `npm run build`
-- [ ] Browser smoke test
+- [ ] `npm run test:e2e`

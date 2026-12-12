@@ -1,10 +1,6 @@
 import { notFound } from "next/navigation";
 import { IssueDetailView } from "@/components/issue-detail-view";
-import { getIssueById, issues } from "@/lib/demo-data";
-
-export function generateStaticParams() {
-  return issues.map((issue) => ({ id: issue.id }));
-}
+import { getIssueById } from "@/lib/demo-data";
 
 export default async function IssuePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -14,5 +10,5 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
     notFound();
   }
 
-  return <IssueDetailView issue={issue} />;
+  return <IssueDetailView issueId={issue.id} />;
 }
