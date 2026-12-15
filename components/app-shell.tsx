@@ -1,6 +1,7 @@
 "use client";
 
 import { ReviewLink, ReviewNavigationProvider } from "@/components/review-navigation";
+import { version } from "@/package.json";
 import { usePathname } from "next/navigation";
 import {
   Activity,
@@ -47,7 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <strong>TriageLens</strong>
               <small>Local review ledger</small>
             </span>
-            <span className="brand-version">v0.2</span>
+            <span className="brand-version">v{version}</span>
           </ReviewLink>
 
           <nav className="nav-list" aria-label="Main">

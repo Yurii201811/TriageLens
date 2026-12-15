@@ -1,19 +1,22 @@
 # Changelog
 
-## Unreleased
+## [0.3.0] - 2026-12-15
 
 ### Added
 
-- Filtered dashboard links, priority ordering, owner filters, per-view counts, exact issue search, and navigation to the next open review.
-- JSON downloads of the local ledger, storage warnings, and a preview before replacing saved replies.
-- Unit tests and production browser checks covering local decisions, review gates, cross-tab changes, storage recovery, and mobile controls. CI also runs on `master`.
+- Filter issues by owner, search by issue number and move to the next open review without losing your place in the queue.
+- Download the local review ledger as JSON and see a warning when a browser cannot save changes.
+- Preview a generated reply before replacing an edited draft.
+- Follow the sample review from issue to decision with a screenshot and a step-by-step guide.
+- Use the project under the MIT license.
 
 ### Fixed
 
-- Restored interactive controls in production by allowing the framework's own bootstrap scripts with a per-request nonce.
-- Kept completed decisions out of active blocker counts and aligned approval readiness across the dashboard, queue, and issue editor.
-- Prevented unsaved edits, stale confirmations, and delayed mock replies from silently applying to a different saved draft.
-- Preserved unreadable browser data and stopped writing the ledger on load or in response to another tab.
+- The sidebar now shows the version from the application package.
+- Restored interactive controls in production builds.
+- Kept completed reviews out of active blocker counts and aligned the dashboard, queue and issue editor.
+- Protected unsaved edits and prevented stale confirmations or delayed drafts from changing a different review.
+- Preserved unreadable browser data and stopped overwriting the ledger when opening another tab.
 
 ## 0.2.0 — 2026-07-14
 
@@ -33,3 +36,5 @@
 
 - All review decisions remain browser-local and require human action.
 - Provider output remains draft-only; no labels, comments, assignments, closures, or other GitHub changes are written.
+
+[0.3.0]: https://github.com/Yurii201811/TriageLens/compare/25a882b...v0.3.0
