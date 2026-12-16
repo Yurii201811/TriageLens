@@ -32,6 +32,10 @@ npm run dev
 
 Use **Settings → Reset demo data** to start over. Download the ledger first if you want a copy of your decisions.
 
+### Try a two-tab review
+
+Open #1841 in two tabs before making a decision. In the first, start an **Evidence completeness** note such as “I can reproduce stale search in the sandbox. Production impact is unknown.” Leave the note unsaved. In the second tab, reject the draft locally with a rationale. The first tab shows the locked decision and your unsaved note in a read-only field. You can copy the note before choosing **Discard gate note**. It never became part of the saved ledger.
+
 ## How it works
 
 - **Find a report.** The [queue](lib/queue.ts) filters by owner and status, ranks open issues and preserves the selected view while you review.
@@ -54,7 +58,7 @@ Use **Settings → Reset demo data** to start over. Download the ledger first if
 The Local Review Ledger uses `triagelens.review-workspace.v1` in browser storage for this origin. It includes the reviewer name, saved replies, gate states, decisions, and audit entries. Each decision records an actor, time, state change, and rationale. The reviewer name is self-reported.
 
 - Save or discard draft edits before deciding. The app asks before replacing a saved edit with a different mock reply. Terminal decisions lock the draft and gates until an explicit reopen.
-- Tabs share the saved ledger. If another tab changes an open confirmation, check the updated review before deciding again. This demo has no server-side synchronization or transactional multi-user locking.
+- Tabs share the saved ledger. If another tab changes an open confirmation, copy any unsaved rationale, dismiss the old confirmation and check the updated review before deciding again. If a review locks, you can also copy your unsaved reply, change note and gate note. These fields live only in the tab until you discard them or leave the page. This demo has no server-side synchronization or transactional multi-user locking.
 - A storage warning means new work is temporary. Use **Settings → Download ledger** before closing the tab. The JSON file includes reviewer names and notes, so handle it as private data. It contains the current in-memory ledger and excludes unsaved editor text. There is no import feature.
 - TriageLens preserves unreadable or incompatible stored data. **Settings → Reset demo data** asks for confirmation before clearing the local ledger and restoring the examples. An export of the current view cannot recover unreadable data.
 

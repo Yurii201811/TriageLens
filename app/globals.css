@@ -1193,6 +1193,10 @@ button {
   min-height: 9rem;
 }
 
+.inline-confirmation .field-group > textarea[readonly] {
+  min-height: 5.5rem;
+}
+
 .recommendation,
 .draft-box {
   background: var(--color-paper);

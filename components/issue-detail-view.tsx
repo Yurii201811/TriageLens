@@ -83,6 +83,7 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
   const editing = dirty || Boolean(draftNote.trim()) || Boolean(gateEditor) || isDrafting || Boolean(replacement);
   const editorLocked = isDrafting || Boolean(decision) || Boolean(replacement);
   const canDecide = !editing && persistence !== "loading" && Boolean(reviewerName.trim());
+  const canStartDecision = canDecide && !decision;
 
   useUnsavedReview(dirty || Boolean(draftNote.trim() || gateEditor?.note.trim() || decision?.reason.trim()));
   useEffect(() => () => request.current?.abort(), []);
@@ -152,7 +153,7 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
   }
 
   function beginDecision(mode: DecisionMode) {
-    setDecision(decisionMode === mode ? null : { issue, reviewer: reviewerName, mode, reason: "" });
+    if (canStartDecision) setDecision({ issue, reviewer: reviewerName, mode, reason: "" });
   }
 
   function recordDecision() {
@@ -274,7 +275,7 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
                         />
                       </label>
                       {gateEditor.issue !== issue ? (
-                        <span role="alert">The review changed. Close and reopen this gate to review the latest evidence.</span>
+                        <span role="alert">The review changed. Copy your note before closing this gate, then check the latest evidence.</span>
                       ) : !reviewerName.trim() ? (
                         <a className="text-link" href="#reviewer">Add your reviewer name to continue</a>
                       ) : null}
@@ -411,13 +412,15 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
                 <strong>{draftConflict || isTerminal ? "The saved review changed" : "Unsaved draft changes"}</strong>
                 <span>
                   {isTerminal
-                    ? "The review is locked. Copy your unsaved reply below before discarding it."
+                    ? "The review is locked. Copy any text you want to keep before discarding your edits."
                     : draftConflict
                       ? "Copy your edits before discarding them. The current saved reply is shown below."
                       : "Save or discard your edits before deciding, refreshing, or leaving this review."}
                 </span>
-                {(draftConflict || isTerminal) && (
-                  <p className="draft-comparison">{isTerminal ? draftReply : issue.draftReply}</p>
+                {isTerminal && dirty && <UnsavedText label="Unsaved reply" value={draftReply} />}
+                {isTerminal && draftNote.trim() && <UnsavedText label="Unsaved draft change note" value={draftNote} />}
+                {draftConflict && !isTerminal && (
+                  <p className="draft-comparison">{issue.draftReply}</p>
                 )}
                 <button className="button secondary align-start" onClick={discardDraft} type="button">
                   Discard edits
@@ -438,7 +441,7 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
                 <button
                   aria-busy={isDrafting}
                   className="button secondary"
-                  disabled={!canDecide || Boolean(decision)}
+                  disabled={!canStartDecision}
                   onClick={generateMockDraft}
                   type="button"
                 >
@@ -460,7 +463,16 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
 
             <div className="decision-divider" />
 
-            {gateEditor && (
+            {gateEditor && isTerminal && gateEditor.note.trim() ? (
+              <div className="inline-confirmation" role="alert">
+                <strong>This gate is now locked</strong>
+                <span>Copy your note before discarding it. The saved review is unchanged.</span>
+                <UnsavedText label={`Unsaved gate note · ${gateEditor.label}`} value={gateEditor.note} />
+                <button className="button secondary align-start" onClick={() => setGateEditor(null)} type="button">
+                  Discard gate note
+                </button>
+              </div>
+            ) : gateEditor && (
               <div className="approval-warning" role="status">
                 <span>Finish or close the open gate review before recording a decision.</span>
                 <button className="button secondary" onClick={() => setGateEditor(null)} type="button">Close gate</button>
@@ -472,7 +484,7 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
                 <span>Editing is locked until this review is reopened. GitHub remains unchanged.</span>
                 <button
                   className="button secondary align-start"
-                  disabled={!canDecide}
+                  disabled={!canStartDecision}
                   onClick={() => beginDecision("reopen")}
                   type="button"
                 >
@@ -484,7 +496,7 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
               <div className="button-row">
                 <button
                   className="button primary"
-                  disabled={!canDecide || !isApprovalReady(issue)}
+                  disabled={!canStartDecision || !isApprovalReady(issue)}
                   onClick={() => beginDecision("approve")}
                   type="button"
                 >
@@ -493,7 +505,7 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
                 </button>
                 <button
                   className="button danger"
-                  disabled={!canDecide}
+                  disabled={!canStartDecision}
                   onClick={() => beginDecision("reject")}
                   type="button"
                 >
@@ -506,7 +518,15 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
             {staleDecision ? (
               <div className="inline-confirmation" role="alert">
                 <strong>The review or reviewer changed. Check the latest details before deciding.</strong>
-                <button className="button secondary" onClick={() => setDecision(null)} type="button">Dismiss</button>
+                {decision.reason.trim() && (
+                  <>
+                    <span>Copy your rationale before discarding it. Start a new decision after checking the updated review.</span>
+                    <UnsavedText label="Unsaved decision rationale" value={decision.reason} />
+                  </>
+                )}
+                <button className="button secondary" onClick={() => setDecision(null)} type="button">
+                  {decision.reason.trim() ? "Discard rationale" : "Dismiss"}
+                </button>
               </div>
             ) : decision && decisionMode ? (
               <div className="decision-editor">
@@ -577,6 +597,15 @@ function ReviewEditor({ issue }: { issue: TriageIssue }) {
         </Panel>
       </aside>
     </div>
+  );
+}
+
+function UnsavedText({ label, value }: { label: string; value: string }) {
+  return (
+    <label className="field-group">
+      <span>{label}</span>
+      <textarea readOnly rows={3} value={value} />
+    </label>
   );
 }
 

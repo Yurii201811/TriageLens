@@ -26,6 +26,8 @@ Each meaningful change records the actor, exact timestamp, previous and next sta
 
 The editor asks reviewers to save or discard changes before deciding. Replacing a saved edit with a different mock response requires confirmation. Stale decisions must be reviewed again after a ledger change. If storage fails, the app warns about temporary changes and offers a local JSON download. Reset requires explicit confirmation.
 
+If another tab locks an open review, unsaved text remains available to copy in the original tab. Stale rationales cannot be submitted or silently transferred to a different decision. Only recorded edits and decisions appear in ledger downloads.
+
 ## Review Gates
 
 Each issue should make required gates explicit before approval. The local demo covers webhook authenticity, sensitive-data checks, owner routing, evidence completeness, and the external-action lock. Approval readiness is derived from those gates rather than issue status alone.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Keep unsaved replies, draft notes, gate evidence and decision rationales available to copy after another tab changes or locks a review. Starting a different decision now requires cancelling or dismissing the open confirmation first.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

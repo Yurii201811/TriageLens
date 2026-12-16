@@ -80,6 +80,7 @@ test("a decision can't lock a stale draft from another tab", async ({ page, cont
   await reviewer(page).fill("Alex");
   await approve(page).click();
   await page.getByRole("textbox", { name: "Decision rationale", exact: true }).fill("Old decision");
+  await expect(page.getByRole("button", { name: "Reject locally" })).toBeDisabled();
   const other = await context.newPage();
   await other.goto("/issues/issue-1842");
   await expect(reviewer(other)).toHaveValue("Alex");
@@ -88,8 +89,56 @@ test("a decision can't lock a stale draft from another tab", async ({ page, cont
   await other.getByRole("button", { name: "Save local draft" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("review or reviewer changed");
   await expect(page.getByRole("button", { name: "Confirm approval" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Dismiss" }).click();
+  const unsaved = page.getByRole("textbox", { name: "Unsaved decision rationale" });
+  await expect(unsaved).toHaveValue("Old decision");
+  await expect(unsaved).toHaveJSProperty("readOnly", true);
+  await expect(approve(page)).toBeDisabled();
+  await page.getByRole("button", { name: "Discard rationale" }).click();
+  await expect(approve(page)).toBeEnabled();
   await expect(page.getByRole("textbox", { name: "Draft reply", exact: true })).toHaveValue("Changed in the other tab");
+});
+
+test("a locked review keeps unsaved reply, change note and gate evidence available to copy", async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/issues/issue-1841");
+  await reviewer(page).fill("Alex");
+  const reply = "Does the stale result persist after a new search?";
+  const note = "Separate the sandbox reproduction from user impact.";
+  const evidence = "Sandbox only.\nWaiting for a cache age.";
+  await page.getByRole("textbox", { name: "Draft reply", exact: true }).fill(reply);
+  await page.getByRole("textbox", { name: "Draft change note" }).fill(note);
+  await page.getByRole("button", { name: /Review gate · Evidence completeness/ }).click();
+  await page.getByRole("textbox", { name: "Review note" }).fill(evidence);
+  const other = await context.newPage();
+  await other.goto("/issues/issue-1841");
+  await expect(reviewer(other)).toHaveValue("Alex");
+  await other.getByRole("button", { name: "Reject locally" }).click();
+  await other.getByRole("textbox", { name: "Decision rationale", exact: true }).fill("Missing response details");
+  await other.getByRole("button", { name: "Confirm rejection" }).click();
+  await expect(page.getByText("Rejected locally", { exact: true })).toBeVisible();
+
+  for (const [name, text] of [
+    ["Unsaved reply", reply],
+    ["Unsaved draft change note", note],
+    ["Unsaved gate note · Evidence completeness", evidence]
+  ]) {
+    const field = page.getByRole("textbox", { name, exact: true });
+    await expect(field).toHaveValue(text);
+    await expect(field).toHaveJSProperty("readOnly", true);
+    await field.focus();
+    await expect(field).toBeFocused();
+  }
+  const ledger = await page.evaluate((key) => localStorage.getItem(key), REVIEW_WORKSPACE_STORAGE_KEY);
+  expect(ledger).not.toContain(reply);
+  expect(ledger).not.toContain(note);
+  expect(ledger).not.toContain("Sandbox only.");
+  const reopen = page.getByRole("button", { name: "Reopen review" });
+  await expect(reopen).toBeDisabled();
+  await page.getByRole("button", { name: "Discard edits" }).click();
+  await expect(reopen).toBeDisabled();
+  await page.getByRole("button", { name: "Discard gate note" }).click();
+  await expect(reopen).toBeEnabled();
+  expect(await page.evaluate((key) => localStorage.getItem(key), REVIEW_WORKSPACE_STORAGE_KEY)).toBe(ledger);
 });
 
 test("an unreadable ledger is preserved through edits and reload", async ({ page }) => {
