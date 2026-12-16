@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: securityHeaders
+      },
+      {
+        source: "/retest/TriageLens-Retest.html",
+        headers: [{ key: "Content-Disposition", value: 'attachment; filename="TriageLens-Retest.html"' }]
       }
     ];
   }

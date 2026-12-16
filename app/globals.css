@@ -2,6 +2,25 @@
 /* Hallmark · pre-emit critique: P5 H5 E4 S5 R5 V5 */
 @import "../tokens.css";
 
+.retest-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-panel-subtle);
+}
+.retest-entry > svg { color: var(--color-accent-strong); flex: none }
+.retest-entry .button { white-space: nowrap; margin-left: auto; flex: none }
+.retest-entry h2 { margin: 0 0 .3rem; font-size: 1rem }
+.retest-entry p { margin: 0; color: var(--color-muted); font-size: .89rem; line-height: 1.5 }
+@media (max-width: 750px) {
+  .retest-entry { display: block }
+  .retest-entry > svg { display: none }
+  .retest-entry .button { margin-top: var(--space-3) }
+}
+
 * {
   box-sizing: border-box;
 }

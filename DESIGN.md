@@ -30,6 +30,8 @@ System sans stack for all UI, labels, data, and controls. Fixed rem scale. No di
 - Narrow screens keep the main review actions reachable without horizontal scrolling. The issue navigation includes a jump to the decision panel when it stacks below the evidence.
 - Dashboard totals link to their queue views. Filter counts reflect the current owner and search, and selected states stay visible after review.
 - Storage warnings stay visible across routes. A different generated reply is shown for comparison before it can replace a saved edit.
+- The retest worksheet labels private fields separately from the tester’s request. Observations stay beside the corresponding build and judgement. A blocked run displays the reason in place of a judgement control.
+- Show download feedback beside the action that produced the file. Keep private notes out of the initial Markdown preview.
 
 ## Hallmark Stamp
 

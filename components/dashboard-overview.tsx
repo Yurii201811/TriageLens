@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Play, ShieldCheck } from "lucide-react";
+import { ArrowRight, GitCompareArrows, Play, ShieldCheck } from "lucide-react";
 import { evalRuns } from "@/lib/demo-data";
 import { getQueue, nextOpenIssue, queueHref } from "@/lib/queue";
 import { isTerminalReview, reviewGateScore, summarizeReviewGates } from "@/lib/review-gates";
@@ -100,6 +100,17 @@ export function DashboardOverview() {
           </Link>
         </div>
       </Panel>
+
+      <aside className="span-12 retest-entry" aria-labelledby="retest-title">
+        <GitCompareArrows aria-hidden="true" size={22} />
+        <div>
+          <h2 id="retest-title">Test a report on two builds</h2>
+          <p>Give a tester the steps without your expected answer. Compare their observations in a separate offline worksheet.</p>
+        </div>
+        <a className="button secondary" href="/retest/index.html">
+          Open worksheet <ArrowRight aria-hidden="true" size={15} />
+        </a>
+      </aside>
 
       <Panel className="span-12" title="Queue preview" action={<Link href="/queue" onNavigate={clearSearch}>Open queue</Link>}>
         <div className="queue-table compact">

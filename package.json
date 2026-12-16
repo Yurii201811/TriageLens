@@ -5,10 +5,13 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "worksheet": "node scripts/build-retest.mjs",
+    "predev": "npm run worksheet",
+    "prebuild": "npm run worksheet",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint app components lib scripts tests next.config.ts proxy.ts playwright.config.ts eslint.config.mjs",
+    "lint": "eslint app components lib scripts tests worksheet next.config.ts proxy.ts playwright.config.ts eslint.config.mjs",
     "smoke": "node scripts/smoke.mjs",
     "test": "playwright test --config=tests/unit",
     "test:e2e": "playwright test",
@@ -28,6 +31,7 @@
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
+    "esbuild": "0.28.2",
     "eslint": "^9.17.0",
     "eslint-config-next": "^16.1.0",
     "typescript": "^5.7.2"

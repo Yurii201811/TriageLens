@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Compare a report on two builds using the [offline retest worksheet](docs/retest.md). Share steps without the expected result, check optional file digests, restore a private review and edit Markdown before sharing.
+
 ### Fixed
 
 - Keep unsaved replies, draft notes, gate evidence and decision rationales available to copy after another tab changes or locks a review. Starting a different decision now requires cancelling or dismissing the open confirmation first.

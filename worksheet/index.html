@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Compare two builds · TriageLens</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to worksheet</a>
+<header>
+  <div class="wrap bar">
+    <div class="brand"><strong aria-hidden="true">TL</strong><span>TriageLens</span><span class="section">Retest</span></div>
+    <div class="tools">
+      <button id="example" hidden>Load example</button>
+      <button id="open"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 15V5h5l2 2h8v3M2 16l2-6h14l-2 6Z"/></svg>Open JSON</button>
+      <input hidden id="pick" type="file" accept=".json,application/json" aria-label="Open a request, observations or private review">
+      <button id="create" class="primary"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>New retest</button>
+    </div>
+  </div>
+</header>
+<main class="wrap" id="main">
+  <noscript>This worksheet needs JavaScript to compare two builds and process the JSON files on this device.</noscript>
+  <div class="intro">
+    <div>
+      <p class="kicker" id="mode">Manual retest</p>
+      <h1 tabindex="-1" id="title">Compare two builds</h1>
+      <p id="purpose">Run the same steps twice and compare what actually happened.</p>
+    </div>
+    <details id="help"><summary>How it works</summary>
+      <ol>
+        <li>Choose <b>New retest</b>. Keep the question neutral. Record the reported issue, its impact and the expected result separately.</li>
+        <li>Save the private review. Give a tester only the request JSON and a link to this tool. Neither file includes the software itself.</li>
+        <li>The tester opens the request here, tries the steps on A and B and returns an observations file. They can explain if a test was blocked.</li>
+        <li>Open your private review and the observations. Decide which results match the original report. Preview and edit the Markdown before sharing it yourself.</li>
+      </ol>
+      <p>Use software and instructions you trust. This app never fetches or runs a build. File hashes help identify a mismatch but cannot verify who ran a test.</p>
+    </details>
+  </div>
+  <p id="error" role="alert" tabindex="-1" hidden></p>
+  <p id="notice" role="status" hidden></p>
+  <section id="review" aria-label="Maintainer review" hidden>
+    <div class="columns">
+      <div class="stack">
+        <section class="panel" aria-labelledby="task-label">
+          <div class="head"><h2 id="task-label">Test request</h2><button class="link" id="edit">Edit as new</button></div>
+          <div class="body">
+            <p id="question" class="question"></p><ol id="steps"></ol>
+            <details class="fine"><summary>Build names and file hashes</summary><p>Request ID · <span class="chip" id="request-id"></span></p><div id="versions"></div></details>
+            <div class="actions">
+              <button id="save" class="primary">Save private review</button>
+              <button id="send">Download request</button>
+            </div>
+            <p class="hint">Share just the request. It includes this title, the steps, the question and both build references.</p>
+          </div>
+        </section>
+        <section class="panel private" aria-labelledby="context-label">
+          <div class="head"><h2 id="context-label">Report and impact</h2><span class="private-tag">Private review</span></div>
+          <dl class="body">
+            <dt>Reported behavior</dt><dd id="reported"></dd>
+            <dt>Who is affected</dt><dd id="impact"></dd>
+            <dt>Expected result</dt><dd id="expected"></dd>
+          </dl>
+        </section>
+      </div>
+      <section class="panel observations" aria-labelledby="compare-label">
+        <div class="head"><h2 id="compare-label">Observations</h2><button class="link" id="record">Enter my own</button></div>
+        <div class="body">
+          <div id="comparison">
+            <p id="environment"></p>
+            <div id="results"></div>
+          </div>
+          <div class="finding">
+            <span class="kicker">Review outcome</span>
+            <strong id="outcome" role="status"></strong>
+            <p id="explain"></p>
+          </div>
+          <div class="actions"><button id="preview" class="primary">Preview Markdown</button><button id="save-edits" hidden>Save judgements</button></div>
+          <p class="hint">Open the tester’s JSON here or after reopening your private review. Each review holds one pair of observations.</p>
+        </div>
+      </section>
+    </div>
+  </section>
+  <form id="author" hidden autocomplete="off">
+    <div class="columns">
+      <section class="panel">
+        <div class="head"><h2>For the tester</h2><span class="chip">Request</span></div>
+        <div class="body fields">
+          <label>Neutral title<input name="title" maxlength="140" required placeholder="Import a partial stock count"></label>
+          <div class="instruction"><label for="plan-steps">Steps to repeat on both builds</label>
+            <p id="steps-help">One step per line. Leave out the diagnosis and expected result.</p>
+            <textarea id="plan-steps" aria-describedby="steps-help" rows="5" name="steps" maxlength="4000" required placeholder="Open the sample inventory.&#10;Return two counts.&#10;Select To recount."></textarea></div>
+          <label>Question for the tester<textarea rows="2" name="question" maxlength="500" required placeholder="Which totals do you see in each view?"></textarea></label>
+          <div id="builds"></div>
+        </div>
+      </section>
+      <div class="stack">
+        <section class="panel">
+          <div class="head"><h2>For your review</h2><span class="private-tag">Private review</span></div>
+          <div class="body fields">
+            <p>Only the private review includes these fields. You can choose to add them to the Markdown later.</p>
+            <label>Reported behavior<textarea rows="3" name="reported" maxlength="1400" required placeholder="What went wrong according to the reporter?"></textarea></label>
+            <label>Who is affected<textarea rows="3" name="impact" maxlength="1400" required placeholder="Who loses time or data? Write Unknown if you need more evidence."></textarea></label>
+            <label>Expected result<textarea rows="3" name="expected" maxlength="1400" required placeholder="What result would you accept?"></textarea></label>
+            <div class="actions"><button class="primary" type="submit">Prepare request</button><button type="button" id="cancel-plan">Cancel</button></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </form>
+  <form id="tester" hidden autocomplete="off">
+    <div class="columns">
+      <section class="panel">
+        <div class="head"><h2>Run on both builds</h2><span class="chip" id="tester-id"></span></div>
+        <div class="body">
+          <p id="tester-question" class="question"></p><ol id="tester-steps"></ol>
+          <p class="fine">Only run trusted software. You can record why you could not test a build. The tool never installs, opens or runs a file for you.</p>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="head"><h2>Record what happened</h2></div>
+        <div class="body fields">
+          <label>Test environment<span>Use the same setup for both runs. Omit personal details.</span>
+            <input name="environment" maxlength="500" placeholder="Operating system, browser and relevant settings" required></label>
+          <div id="runs"></div>
+          <div class="actions"><button type="submit" class="primary" id="return">Download observations</button><button type="button" id="cancel-run">Cancel</button></div>
+          <p id="return-note" class="hint"></p>
+        </div>
+      </section>
+    </div>
+  </form>
+</main>
+<footer><div class="wrap bar">
+  <span>In this tab only · No GitHub writes</span>
+  <span>Save your work before closing.</span>
+  <a href="TriageLens-Retest.html" download="TriageLens-Retest.html" id="offline">Download offline app</a>
+</div></footer>
+<dialog id="draft" aria-labelledby="draft-label">
+  <div class="head"><h2 id="draft-label">Markdown for your issue</h2><button id="close">Close</button></div>
+  <div class="body fields">
+    <p>Check the steps, test environment and observations for sensitive details before sharing. Edits here affect only the Markdown.</p>
+    <label class="check"><input type="checkbox" id="include-private"> Include private notes (report, impact and expected result)</label>
+    <label>Review and edit<textarea id="markdown" rows="14" spellcheck="false"></textarea></label>
+    <div class="actions"><button id="download-report" class="primary">Download Markdown</button><button id="select-text">Select text</button></div>
+  </div>
+</dialog>
+<template id="build-field">
+  <fieldset>
+    <legend></legend>
+    <label class="build-name">Build name or revision<input maxlength="150" required></label>
+    <div class="build-ref"></div>
+    <details class="hash">
+      <summary></summary>
+      <p>Optional · Up to 128 MiB. The file stays on this device. Only its SHA-256 goes into the JSON.</p>
+      <label>Build file<input type="file"></label>
+      <output></output>
+      <button type="button" class="link" hidden>Clear file</button>
+    </details>
+    <div class="observation">
+      <label class="check"><input type="checkbox"> I could not run this build</label>
+      <label><span class="run-label">What did you observe?</span><textarea rows="3" maxlength="3000" required></textarea></label>
+    </div>
+  </fieldset>
+</template>
+<template id="result-block">
+  <article>
+    <div class="line"><span class="letter"></span><h3></h3></div>
+    <p class="notes"></p>
+    <p class="hash-status"></p>
+    <label><span></span><select></select></label>
+  </article>
+</template>
+<script type="module" src="app.js"></script>
+</body>
+</html>
