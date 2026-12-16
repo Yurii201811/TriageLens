@@ -2,7 +2,7 @@
 
 A report says an inventory app still asks for six counts after two have come back. Can another person see the problem, and which build were they using?
 
-[Build a local copy](#build-a-local-copy). The worked example uses two real builds of an open-source tool and six fictional inventory rows. Try changing the judgement for build B to **Intermittent or unclear**. The outcome changes to **Inconclusive result**.
+[Open the retest worksheet](https://yurii201811.github.io/demos/triagelens/) or [build a local copy](#build-a-local-copy). The worked example uses two real builds of an open-source tool and six fictional inventory rows. Try changing the judgement for build B to **Intermittent or unclear**. The outcome changes to **Inconclusive result**.
 
 ![Review for Recount Relay. Build A lists six outstanding items above four rows. Build B shows four in both places.](images/retest.png)
 

@@ -6,13 +6,13 @@
 
 Test a bug report on two builds. Give a tester the same steps without revealing the expected result, then compare what they saw. **Nothing is posted to GitHub.**
 
-[Compare two builds](docs/retest.md) · [Run locally](#run-locally) · [Review an issue](#review-an-issue) · [Local data](#local-review-data) · [Changelog](CHANGELOG.md)
+**[Compare two builds in your browser](https://yurii201811.github.io/demos/triagelens/)** · [Retest guide](docs/retest.md) · [Run locally](#run-locally) · [Review an issue](#review-an-issue) · [Changelog](CHANGELOG.md)
 
 ![TriageLens compares two Recount Relay builds. The first says six items still need a count, even though only four rows remain.](docs/images/retest.png)
 
 *Six items, two counts returned. Build A still asks for six. Build B shows the four that remain. [Reproduce the example](docs/retest.md#reproduce-the-inventory-example).*
 
-The **offline worksheet** works with your own reports. A separate **review dashboard** lets you practice triage on four sample issues with an editable reply, evidence checks and a local decision history. The worksheet is available on `master` after v0.3.0.
+The **offline worksheet** works with your own reports. Choose **Download offline app** at the bottom of the [live example](https://yurii201811.github.io/demos/triagelens/) to save a copy. A separate **review dashboard** lets you practice triage on four sample issues with an editable reply, evidence checks and a local decision history. The worksheet is available on `master` after v0.3.0.
 
 ## Run locally
 
