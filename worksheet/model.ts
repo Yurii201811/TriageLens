@@ -135,9 +135,17 @@ export function matchReply(request: Request, raw: unknown): Reply {
     );
   for (const side of ["a", "b"] as const) {
     const actual = reply[side].sha256;
-    if (actual && request.plan[side].sha256 && actual !== request.plan[side].sha256) {
+    if (!actual) continue;
+    const expected = request.plan[side].sha256;
+    if (expected && actual !== expected) {
       throw Error(
         `The file for build ${side.toUpperCase()} differs from the request. Check which file you used.`
+      );
+    }
+    const other = side === "a" ? "b" : "a";
+    if (actual === request.plan[other].sha256) {
+      throw Error(
+        `The file for build ${side.toUpperCase()} matches build ${other.toUpperCase()} in the request. Choose another file or clear this choice.`
       );
     }
   }
