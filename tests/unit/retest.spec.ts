@@ -99,6 +99,31 @@ test("the worked example records matching digests and detects the real changed o
   );
 });
 
+for (const known of ["a", "b"] as const) {
+  const other = known === "a" ? "b" : "a";
+  test(`a request with only build ${known.toUpperCase()}'s digest rejects that file under ${other.toUpperCase()}`, async () => {
+    const r = await review();
+    const { plan } = r.request;
+    const digest = "a".repeat(64);
+    const request = await requestFor({ ...plan, [known]: { ...plan[known], sha256: digest } });
+    const reply = { ...r.reply!, id: request.id };
+    reply[other].sha256 = digest;
+    const message = `build ${other.toUpperCase()} matches build ${known.toUpperCase()}`;
+    expect(() => matchReply(request, reply)).toThrow(message);
+    await expect(read({ ...r, request, reply, a: "seen", b: "absent" })).rejects.toThrow(message);
+
+    // A different file is still allowed, even when the referenced side is unchecked.
+    reply[other].sha256 = "b".repeat(64);
+    expect(matchReply(request, reply)).toEqual(reply);
+  });
+}
+
+test("a label-only request accepts optional file checks", async () => {
+  const { request, reply } = await review();
+  reply!.a.sha256 = "a".repeat(64);
+  expect(matchReply(request, reply)).toEqual(reply);
+});
+
 test("invalid records, changed versions, unsupported fields and blank explanations are rejected", async () => {
   const r = await review();
   const reply = r.reply!;
